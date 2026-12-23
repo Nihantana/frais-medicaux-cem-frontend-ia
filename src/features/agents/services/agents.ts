@@ -1,4 +1,4 @@
-import { apiRoutes, apiService, imageFormData } from "../../../services/api";
+import { api, apiRoutes, apiService, imageFormData } from "../../../services/api";
 import type { AgentUpdateDto } from "../../../api/domains/agent";
 import type {
 	AgentItem,
@@ -87,6 +87,14 @@ export function updateAgentCard(matricule: string, image: File): Promise<void> {
 		apiRoutes.agentCard(matricule),
 		imageFormData({}, image),
 	);
+}
+
+/** `GET /agents/:matricule/card` — authenticated professional card image. */
+export async function getAgentCard(matricule: string): Promise<Blob> {
+	const response = await api.get<Blob>(apiRoutes.agentCardImage(matricule), {
+		responseType: "blob",
+	});
+	return response.data;
 }
 
 /** `DELETE /agents/:matricule` — submits a deletion request. */

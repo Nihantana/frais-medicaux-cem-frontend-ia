@@ -99,6 +99,7 @@ export interface ConsommationT6Item {
 
 export interface ConsommationT6Filters {
   type?: TypeConsommationT6;
+  refSocial?: string;
   idp?: string;
   du?: string;
   au?: string;

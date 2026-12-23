@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, X } from "lucide-react";
+import { focusAdjacentEditableCell } from "../../../../utils/editableCellNavigation";
 
 type Props = {
   value: string;
@@ -45,53 +45,37 @@ export default function EditableDateCell({
 
   const cancel = () => setEditing(false);
 
-  const closeIfUnchanged = () => {
-    if (dateInputRef.current === document.activeElement) return;
-    if (toInputDate(draft) === toInputDate(value)) setEditing(false);
-  };
-
   return (
     <td
+      data-editable-cell="true"
+      data-editable-cell-locked={isLocked ? "true" : undefined}
       className={`relative h-full truncate px-3 text-xs ${isLocked ? "cursor-not-allowed bg-slate-100 text-slate-400" : "cursor-text hover:bg-red-50/40"} ${className}`}
       onClick={startEditing}
-      onMouseLeave={closeIfUnchanged}
     >
       {editing ? (
         <>
           <input type="date"
             ref={dateInputRef}
             autoFocus
-            className="h-9 w-full rounded-md border border-slate-300 bg-white px-2 pr-14 text-xs text-slate-800 shadow-sm transition focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-100"
+            className="h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-800 shadow-sm transition focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-100"
             placeholder={placeholder}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
             onKeyDown={(e) => {
-              if (e.key === "Enter") commit();
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commit();
+              }
+              if (e.key === "Tab") {
+                if (focusAdjacentEditableCell(e.currentTarget, e.shiftKey ? -1 : 1)) {
+                  e.preventDefault();
+                }
+                commit();
+              }
               if (e.key === "Escape") cancel();
             }}
           />
-          <span className="absolute right-1 top-1/2 -translate-y-1/2 flex gap-1">
-            <button
-              className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50"
-              onClick={(e) => {
-                e.stopPropagation();
-                commit();
-              }}
-              aria-label="Valider"
-            >
-              <Check size={14} />
-            </button>
-            <button
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
-              onClick={(e) => {
-                e.stopPropagation();
-                cancel();
-              }}
-              aria-label="Annuler"
-            >
-              <X size={14} />
-            </button>
-          </span>
         </>
       ) : (
         toDisplayDate(value) || (emptyValue && <span className="absolute inset-0 flex items-center justify-center">{emptyValue}</span>)

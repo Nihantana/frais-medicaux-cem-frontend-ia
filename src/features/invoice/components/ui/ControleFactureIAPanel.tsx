@@ -63,6 +63,10 @@ const RESULT_LABELS: Record<string, { title: string; detail?: string }> = {
 		title: "Montant illisible",
 		detail: "Vérifiez le montant dans les documents joints.",
 	},
+	MONTANT_TOTAL_NON_RENSEIGNE: {
+		title: "Montant total non renseigne",
+		detail: "Renseignez le montant total de la facture avant de lancer le controle.",
+	},
 	MONTANT_EN_LETTRES_NON_INTERPRETABLE: {
 		title: "Montant en lettres à vérifier",
 	},

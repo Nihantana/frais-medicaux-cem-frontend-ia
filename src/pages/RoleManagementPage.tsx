@@ -164,7 +164,7 @@ export default function RoleManagementPage() {
             Rôles et permissions
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Configurez les permissions par défaut de chaque rôle.
+            Configurez les permissions de chaque rôle.
           </p>
         </div>
         <button
@@ -207,8 +207,15 @@ export default function RoleManagementPage() {
                   onClick={() => setSelected(item)}
                   aria-pressed={selected?.id === item.id}
                 >
-                  <span className="font-semibold text-slate-900">
-                    {item.libelle}
+                  <span className="flex items-center gap-2">
+                    <span className="font-semibold text-slate-900">
+                      {item.libelle}
+                    </span>
+                    {item.systeme && (
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        Système
+                      </span>
+                    )}
                   </span>
                   <span className="text-xs text-slate-400">{item.code}</span>
                 </button>
@@ -246,7 +253,11 @@ export default function RoleManagementPage() {
               Permissions
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              {selected?.libelle ?? "Sélectionnez un rôle."}
+              {selected === null
+                ? "Sélectionnez un rôle."
+                : selected.systeme
+                  ? "Rôle système : les changements sont réinitialisables aux valeurs par défaut."
+                  : "Les changements sont appliqués immédiatement."}
             </p>
           </div>
           <div className="thin-scrollbar min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
@@ -265,20 +276,21 @@ export default function RoleManagementPage() {
                     {permission.libelle}
                   </div>
                   <div className="text-xs text-slate-400">
-                    {permission.personnalisee ? "Configurée" : "Non configurée"}
+                    {permission.personnalisee ? "Personnalisée" : "Par défaut"}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
                     type="checkbox"
                     checked={permission.autorisee}
-                    disabled={selected?.systeme === true}
+                    aria-label={`${permission.autorisee ? "Retirer" : "Accorder"} ${permission.libelle}`}
                     onChange={(event) =>
                       void changePermission(permission, event.target.checked)
                     }
                   />
-                  {permission.personnalisee && selected?.systeme !== true && (
+                  {permission.personnalisee && (
                     <button
+                      type="button"
                       className="text-xs text-slate-500 underline"
                       onClick={() => void restorePermission(permission)}
                     >

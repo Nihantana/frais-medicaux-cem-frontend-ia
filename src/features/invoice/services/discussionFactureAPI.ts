@@ -27,14 +27,42 @@ export async function suivreDiscussionFacture(
 	factureId: number,
 	onMessage: (message: DiscussionMessage) => void,
 	onError: (error: Error) => void,
+	onConnectionChange?: (connected: boolean) => void,
 ): Promise<() => void> {
-	const token = await getKeycloakAccessToken();
 	const socket = io(`${API_BASE_URL.replace(/\/+$/, "")}/discussions`, {
-		auth: { token },
+		auth: (callback) => {
+			void getKeycloakAccessToken()
+				.then((token) => callback({ token }))
+				.catch((cause: unknown) => {
+					onError(
+						cause instanceof Error
+							? cause
+							: new Error("Le jeton de connexion est indisponible."),
+					);
+					callback({ token: "" });
+				});
+		},
 		transports: ["websocket"],
 	});
-	socket.on("connect", () => socket.emit("discussion:rejoindre", { factureId }));
+	socket.on("connect", () => {
+		socket.emit(
+			"discussion:rejoindre",
+			{ factureId },
+			(response: { joined: boolean }) => {
+				if (!response?.joined) {
+					onConnectionChange?.(false);
+					onError(new Error("Impossible de rejoindre la discussion."));
+					return;
+				}
+				onConnectionChange?.(true);
+			},
+		);
+	});
 	socket.on("discussion:nouveau-message", onMessage);
-	socket.on("connect_error", (cause: Error) => onError(cause));
+	socket.on("disconnect", () => onConnectionChange?.(false));
+	socket.on("connect_error", (cause: Error) => {
+		onConnectionChange?.(false);
+		onError(cause);
+	});
 	return () => socket.disconnect();
 }

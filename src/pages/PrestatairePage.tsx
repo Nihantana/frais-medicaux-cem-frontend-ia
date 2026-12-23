@@ -14,9 +14,9 @@ import {
 	filterProviders,
 	listProviders,
 	updateProvider,
+	downloadProviderConvention,
 	updateProviderConvention,
 } from "../services/prestataire-api";
-import { resolveProviderConventionUrl } from "../services/api";
 import { requestDeletion } from "../features/deletions/services/deletions";
 import type { CreateProviderInput, Provider } from "../types/api";
 import { errorMessage } from "../utils/errors";
@@ -122,6 +122,24 @@ export default function PrestatairePage() {
 	}, [providers, query, categorieNames, lieuNames]);
 	const hasFilters = Boolean(query.trim() || lieuFilter || categorieFilter);
 
+	const openConvention = useCallback(async (providerId: number) => {
+		const tab = window.open("about:blank", "_blank");
+		try {
+			const pdf = await downloadProviderConvention(providerId);
+			const url = URL.createObjectURL(pdf);
+			if (tab) {
+				tab.location.href = url;
+				window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+			} else {
+				URL.revokeObjectURL(url);
+				notify("Autorisez les fenêtres pop-up pour ouvrir la convention.");
+			}
+		} catch {
+			tab?.close();
+			notify("Impossible d’ouvrir la convention.");
+		}
+	}, []);
+
 	const columns: Column<Provider>[] = [
 		{
 			key: "nom",
@@ -156,26 +174,40 @@ export default function PrestatairePage() {
 		{
 			key: "adresse",
 			label: "Adresse",
-			className: "max-w-[220px] whitespace-normal",
-			render: (row) => orDash(row.adresse),
+			className: "w-[220px] max-w-[220px] overflow-hidden",
+			render: (row) => {
+				const adresse = orDash(row.adresse);
+				return (
+					<span className="block max-w-full truncate whitespace-nowrap" title={adresse}>
+						{adresse}
+					</span>
+				);
+			},
 		},
 		{
 			key: "nif",
 			label: "NIF",
-			className: "min-w-[130px]",
-			render: (row) => <span className="font-mono text-xs">{row.nif}</span>,
+			className: "w-[130px] min-w-[130px] max-w-[130px] overflow-hidden",
+			render: (row) => (
+				<span className="block whitespace-nowrap font-mono text-xs" title={row.nif}>
+					{row.nif}
+				</span>
+			),
 		},
 		{
 			key: "stat",
 			label: "NSTAT",
-			className: "min-w-[150px]",
-			render: (row) => <span className="font-mono text-xs">{row.stat}</span>,
+			className: "w-[150px] min-w-[150px] max-w-[150px] overflow-hidden",
+			render: (row) => (
+				<span className="block whitespace-nowrap font-mono text-xs" title={row.stat}>
+					{row.stat}
+				</span>
+			),
 		},
 		{
 			key: "listePrestation",
 			label: "Actes / Prestations",
-			className: "w-[260px] max-w-[260px]",
-			wrap: true,
+			className: "w-[260px] max-w-[260px] overflow-hidden",
 			render: (row) => {
 				const prestations = orDash(row.listePrestation);
 				if (prestations.length <= 110) {
@@ -187,7 +219,7 @@ export default function PrestatairePage() {
 							className="flex cursor-pointer list-none items-start gap-2 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
 							title="Afficher ou réduire la liste complète"
 						>
-							<span className="line-clamp-2 min-w-0 flex-1 text-xs leading-5 text-slate-600 group-open:hidden">
+							<span className="min-w-0 flex-1 truncate whitespace-nowrap text-xs leading-5 text-slate-600 group-open:hidden">
 								{prestations}
 							</span>
 							<span className="hidden shrink-0 pt-0.5 text-[11px] font-semibold text-red-700 group-open:inline">
@@ -213,38 +245,47 @@ export default function PrestatairePage() {
 			key: "echeanceRenouvellement",
 			label: "Échéance renouvellement",
 			className: "min-w-[180px] max-w-[220px] whitespace-normal",
-			render: (row) => orDash(row.echeanceRenouvellement),
+			render: (row) => formatDate(row.echeanceRenouvellement),
 		},
 		{
 			key: "echeanceResiliation",
 			label: "Échéance résiliation",
 			className: "min-w-[180px] max-w-[220px] whitespace-normal",
-			render: (row) => orDash(row.echeanceResiliation),
+			render: (row) => formatDate(row.echeanceResiliation),
 		},
 		{
 			key: "observation",
 			label: "Observation",
-			className: "min-w-[180px] max-w-[260px] whitespace-normal",
-			render: (row) => orDash(row.observation),
+			className: "w-[240px] min-w-[240px] max-w-[240px] overflow-hidden",
+			render: (row) => {
+				const observation = orDash(row.observation);
+				return (
+					<span
+						className="block max-w-full truncate whitespace-nowrap"
+						title={observation}
+					>
+						{observation}
+					</span>
+				);
+			},
 		},
 		{
 			key: "convention",
 			label: "Convention",
-			className: "min-w-[175px] whitespace-normal",
+			className: "w-[190px] min-w-[190px] max-w-[190px] overflow-hidden",
 			render: (row) => (
 				<div className="space-y-1.5">
 					<div className="text-xs tabular-nums text-slate-600">
 						{formatDate(row.dateDebutConvention)} –{" "}
 						{formatDate(row.dateFinConvention)}
 					</div>
-					<a
-						href={resolveProviderConventionUrl(row.id)}
-						target="_blank"
-						rel="noreferrer"
+					<button
+						type="button"
+						onClick={() => void openConvention(row.id)}
 						className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 underline decoration-red-300 underline-offset-2 hover:text-red-900"
 					>
 						<FileText size={14} /> Voir le PDF
-					</a>
+					</button>
 				</div>
 			),
 		},

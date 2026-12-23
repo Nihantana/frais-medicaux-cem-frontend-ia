@@ -54,13 +54,21 @@ import {
 
 type BeneficiaryRow = Beneficiary & { id: string };
 
-type SearchMode = "matricule" | "idp";
+type SearchMode = "matricule" | "idp" | "nom";
 
 const FAMILLE_TONES: Record<string, "blue" | "green" | "amber"> = {
 	AGENT: "blue",
 	CONJOINT: "green",
 	ENFANT: "amber",
 };
+
+function normaliserRecherche(value: string): string {
+	return value
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.toLocaleLowerCase()
+		.trim();
+}
 
 export default function BeneficiairePage() {
 	const { hasPermission } = useAuth();
@@ -94,7 +102,7 @@ export default function BeneficiairePage() {
 	const fetchBeneficiaries = useCallback(
 		async (isStale: () => boolean) => {
 			try {
-				if (appliedSearch) {
+				if (appliedSearch && searchMode !== "nom") {
 					if (searchMode === "idp") {
 						const found = await getBeneficiaryByIdp(appliedSearch);
 						if (isStale()) return;
@@ -122,7 +130,14 @@ export default function BeneficiairePage() {
 					},
 				);
 				if (isStale()) return;
-				setRows(beneficiaries.map((item) => ({ ...item, id: item.idp })));
+				const filteredBeneficiaries = appliedSearch
+					? beneficiaries.filter((item) =>
+						normaliserRecherche(`${item.nom} ${item.prenom}`).includes(
+							normaliserRecherche(appliedSearch),
+						),
+					)
+					: beneficiaries;
+				setRows(filteredBeneficiaries.map((item) => ({ ...item, id: item.idp })));
 				setError(null);
 			} catch (caught) {
 				if (isStale()) return;
@@ -376,12 +391,13 @@ export default function BeneficiairePage() {
 							}}
 						>
 							<option value="matricule">Par matricule agent</option>
+			<option value="nom">Par nom</option>
 							<option value="idp">Par identifiant bénéficiaire</option>
 						</select>
 						<input
 							className="field"
 							value={searchDraft}
-							placeholder={searchMode === "idp" ? "Ex. 012AGT001" : "Ex. M1234"}
+			placeholder={searchMode === "idp" ? "Ex. 012AGT001" : searchMode === "nom" ? "Ex. RAKOTO" : "Ex. M1234"}
 							onChange={(event) => setSearchDraft(event.target.value)}
 						/>
 					</div>

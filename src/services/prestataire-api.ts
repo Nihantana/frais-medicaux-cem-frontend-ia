@@ -102,3 +102,10 @@ export function updateProviderConvention(
 		imageFormData({}, convention, "convention"),
 	);
 }
+
+/** `GET /providers/{id}/convention` — downloads the agreement PDF with auth. */
+export function downloadProviderConvention(id: number): Promise<Blob> {
+	return apiService.get<Blob>(fillPath(ROUTES.convention, { id }), {
+		responseType: "blob",
+	});
+}

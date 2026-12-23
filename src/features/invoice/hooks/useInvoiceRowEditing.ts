@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import useAddFactureRow from "./useAddFactureRow";
 import useUpdateFactureRow from "./useUpdateFactureRow";
+import { toApiDate } from "../services/invoiceDate";
 import { personnelFactureGlobaleEditableColumns } from "../data/tableColumn";
 import {
 	FACTURE_GLOBALE_UPDATE_KEYS,
@@ -38,16 +39,15 @@ function getChangedValues(
 	return changes;
 }
 
-/** Table dates are stored as `dd/mm/yyyy`; the API expects `yyyy-mm-dd`. */
-function toApiDate(value: string): string | null {
-	const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
-	if (!match) return null;
-	return `${match[3]}-${match[2]}-${match[1]}`;
-}
-
 function getCreateInput(row: FactureGlobaleRow): FactureGlobaleCreateInput | null {
-	const dateReception = toApiDate(row.dateReception);
-	const dateFacture = toApiDate(row.dateFacture);
+	let dateReception: string;
+	let dateFacture: string;
+	try {
+		dateReception = toApiDate(row.dateReception, "date de réception");
+		dateFacture = toApiDate(row.dateFacture, "date de facture");
+	} catch {
+		return null;
+	}
 	const numFacture = row.numFacture.trim();
 	const prestataireId = row.prestataireId;
 

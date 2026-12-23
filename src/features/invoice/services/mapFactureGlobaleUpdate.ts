@@ -1,15 +1,6 @@
 import type { UpdateFactureBody } from "./serviceAPI";
 import type { FactureGlobaleUpdateChanges } from "../types/invoiceTable";
-
-function toApiDate(value: string, field: string): string {
-	const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
-	if (!match) {
-		throw new Error(
-			`La date « ${field} » est invalide (format attendu : jj/mm/aaaa).`,
-		);
-	}
-	return `${match[3]}-${match[2]}-${match[1]}`;
-}
+import { toApiDate } from "./invoiceDate";
 
 export function mapFactureGlobaleUpdate(
 	changes: FactureGlobaleUpdateChanges,

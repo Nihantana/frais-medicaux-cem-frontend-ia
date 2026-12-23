@@ -320,6 +320,9 @@ export default function UserManagementPage() {
                 ? `Permissions effectives de ${selected.nom}`
                 : "Sélectionnez un utilisateur."}
             </p>
+            <p className="mt-2 text-xs text-amber-700">
+              Toute permission supplémentaire accordée ici expire après 7 jours.
+            </p>
           </div>
           <div className="thin-scrollbar min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
             {permissionsLoading ? (
@@ -341,7 +344,20 @@ export default function UserManagementPage() {
                     {permission.libelle}
                   </div>
                   <div className="text-xs text-slate-400">
-                    {permission.personnalisee ? "Personnalisée" : "Par défaut"}
+                    {permission.expireLe
+                      ? `Temporaire jusqu’au ${new Intl.DateTimeFormat(
+                          "fr-FR",
+                          {
+                            day: "2-digit",
+                            month: "2-digit",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          },
+                        ).format(new Date(permission.expireLe))}`
+                      : permission.personnalisee
+                        ? "Personnalisée"
+                        : "Par défaut"}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">

@@ -2,15 +2,16 @@ import { apiService } from "../../../services/api";
 
 export type AppNotification = {
 	id: number;
-	factureGlobaleId: number;
-	mouvementId: number;
-	portee: "INDIVIDUELLE" | "GLOBALE";
+	source: "FACTURE" | "SYSTEME";
+	factureGlobaleId: number | null;
+	mouvementId: number | null;
+	portee: "INDIVIDUELLE" | "GLOBALE" | null;
 	type: string;
 	titre: string;
 	message: string;
 	luLe: string | null;
 	createdAt: string;
-	facture: { refSociale: string; statut: string };
+	facture: { refSociale: string; statut: string } | null;
 };
 
 export function getNotifications(nonLues = false): Promise<AppNotification[]> {
@@ -23,8 +24,14 @@ export function countUnreadNotifications(): Promise<{ count: number }> {
 	return apiService.get<{ count: number }>("/notifications/non-lues/count");
 }
 
-export function markNotificationRead(id: number): Promise<void> {
-	return apiService.patch<void>(`/notifications/${id}/lue`);
+export function markNotificationRead(
+	id: number,
+	source: AppNotification["source"],
+): Promise<void> {
+	const route = source === "SYSTEME"
+		? `/notifications/systeme/${id}/lue`
+		: `/notifications/${id}/lue`;
+	return apiService.patch<void>(route);
 }
 
 export function markAllNotificationsRead(): Promise<void> {

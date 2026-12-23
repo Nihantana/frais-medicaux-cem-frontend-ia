@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { resolveAgentCardUrl } from "../../services/api";
+import { getAgentCard } from "../../features/agents/services/agents";
 import { resolveFamilyMemberCardUrl } from "../../features/beneficiaries/services/family";
 import type { Beneficiary } from "../../types/api";
 
@@ -52,20 +52,36 @@ export function ImageThumb({
 		familySexe ?? "",
 		familyCode ?? "",
 	].join("|");
-	const url = agentMatricule
-		? path
-			? resolveAgentCardUrl(agentMatricule)
-			: null
-		: resolvedImage?.key === imageKey
+	const url = resolvedImage?.key === imageKey
 			? resolvedImage.url
 			: null;
 	const failed = url !== null && failedKey === imageKey;
 
 	useEffect(() => {
 		let cancelled = false;
+		let objectUrl: string | null = null;
+		if (!path) return;
+
+		if (agentMatricule) {
+			void getAgentCard(agentMatricule)
+				.then((blob) => {
+					if (!blob.type.startsWith("image/")) {
+						throw new Error("Le serveur n'a pas renvoyé une image valide.");
+					}
+					objectUrl = URL.createObjectURL(blob);
+					if (cancelled) URL.revokeObjectURL(objectUrl);
+					else setResolvedImage({ key: imageKey, url: objectUrl });
+				})
+				.catch(() => {
+					if (!cancelled) setResolvedImage({ key: imageKey, url: null });
+				});
+			return () => {
+				cancelled = true;
+				if (objectUrl) URL.revokeObjectURL(objectUrl);
+			};
+		}
+
 		if (
-			!path ||
-			agentMatricule ||
 			!familyMatricule ||
 			!familyNom ||
 			!familyPrenom ||
@@ -92,6 +108,7 @@ export function ImageThumb({
 			});
 		return () => {
 			cancelled = true;
+			if (objectUrl) URL.revokeObjectURL(objectUrl);
 		};
 	}, [
 		path,

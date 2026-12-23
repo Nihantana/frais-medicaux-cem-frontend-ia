@@ -42,7 +42,7 @@ export function DataTable<T extends { id: string | number }>({
 	onToggleRow,
 	allSelected,
 	selectionDisabled = false,
-	empty = "Aucun rÃƒÂ©sultat.",
+	empty = "Aucun résultat.",
 	pageSize = 10,
 	rowActions,
 }: DataTableProps<T>) {
@@ -75,7 +75,7 @@ export function DataTable<T extends { id: string | number }>({
 										checked={Boolean(allSelected)}
 										onChange={onToggleAll}
 										disabled={selectionDisabled}
-										aria-label="Tout sÃƒÂ©lectionner"
+										aria-label="Tout sélectionner"
 									/>
 								</th>
 							)}
@@ -102,7 +102,7 @@ export function DataTable<T extends { id: string | number }>({
 											checked={selected.has(row.id)}
 											onChange={() => onToggleRow?.(row.id)}
 											disabled={selectionDisabled}
-											aria-label="SÃƒÂ©lectionner la ligne"
+											aria-label="Sélectionner la ligne"
 										/>
 									</td>
 								)}
@@ -116,7 +116,7 @@ export function DataTable<T extends { id: string | number }>({
 											: String(
 													(row as Record<string, unknown>)[
 														column.key as string
-													] ?? "Ã¢â‚¬â€",
+															] ?? "—",
 												)}
 									</td>
 								))}
@@ -166,14 +166,14 @@ export function DataTable<T extends { id: string | number }>({
 							setRequestedPage((current) => Math.max(1, current - 1))
 						}
 						disabled={page <= 1}
-						aria-label="Page prÃƒÂ©cÃƒÂ©dente"
+								aria-label="Page précédente"
 					>
 						<ChevronLeft size={15} />
 					</button>
 					{pageNumbers(page, pageCount).map((entry, index) =>
-						entry === "Ã¢â‚¬Â¦" ? (
+					entry === "…" ? (
 							<span key={`gap-${index}`} className="px-1.5 text-slate-400">
-								Ã¢â‚¬Â¦
+								…
 							</span>
 						) : (
 							<button
@@ -205,8 +205,8 @@ export function DataTable<T extends { id: string | number }>({
 	);
 }
 
-/** Compact pager: first, last, current Ã‚Â± 1, with ellipsis gaps. */
-function pageNumbers(page: number, pageCount: number): (number | "Ã¢â‚¬Â¦")[] {
+/** Compact pager: first, last, current ± 1, with ellipsis gaps. */
+function pageNumbers(page: number, pageCount: number): (number | "…")[] {
 	if (pageCount <= 7) {
 		return Array.from({ length: pageCount }, (_, index) => index + 1);
 	}
@@ -215,10 +215,10 @@ function pageNumbers(page: number, pageCount: number): (number | "Ã¢â‚¬Â�
 		.filter((value) => value >= 1 && value <= pageCount)
 		.sort((left, right) => left - right);
 
-	const result: (number | "Ã¢â‚¬Â¦")[] = [];
+	const result: (number | "…")[] = [];
 	sorted.forEach((value, index) => {
 		if (index > 0 && value - sorted[index - 1] > 1) {
-			result.push("Ã¢â‚¬Â¦");
+			result.push("…");
 		}
 		result.push(value);
 	});

@@ -91,10 +91,8 @@ export default function useT5RowsByRefSocial<T extends T5Row>(
 				? { ...row, nomEtablissement }
 				: { ...row },
 		);
-		if (!loadedRows.some((row) => row.refSocial === refSocial)) {
-			const nextId = Math.max(0, ...loadedRows.map((row) => row.id)) + 1;
-			loadedRows.push(createEmptyRow(nextId, refSocial, newRowLibelle, newRowActeId, nomEtablissement));
-		}
+		const nextId = Math.max(0, ...loadedRows.map((row) => row.id)) + 1;
+		loadedRows.push(createEmptyRow(nextId, refSocial, newRowLibelle, newRowActeId, nomEtablissement));
 		return loadedRows;
 	}, [createEmptyRow, factureEtablissement, newRowActeId, newRowLibelle, refSocial, sourceRows]);
 	const hasCurrentEdits = Boolean(

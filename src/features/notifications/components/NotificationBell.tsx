@@ -9,16 +9,37 @@ import {
 } from "../services/notifications";
 
 function formatDate(value: string): string {
+	const date = new Date(String(value ?? ""));
+	if (Number.isNaN(date.getTime())) return "Date inconnue";
 	return new Intl.DateTimeFormat("fr-FR", {
-		dateStyle: "short",
-		timeStyle: "short",
-	}).format(new Date(value));
+		day: "2-digit",
+		month: "2-digit",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+	}).format(date);
 }
 
 export default function NotificationBell() {
 	const [open, setOpen] = useState(false);
 	const [count, setCount] = useState(0);
 	const [items, setItems] = useState<AppNotification[]>([]);
+	const [error, setError] = useState<string | null>(null);
+
+	function appliquerNotifications(value: unknown): void {
+		if (!Array.isArray(value)) {
+			setItems([]);
+			setError("Format de notifications invalide.");
+			return;
+		}
+		setItems(value.filter((item): item is AppNotification => (
+			typeof item === "object" &&
+			item !== null &&
+			typeof (item as AppNotification).id === "number" &&
+			typeof (item as AppNotification).titre === "string" &&
+			typeof (item as AppNotification).message === "string"
+		)));
+	}
 
 	useEffect(() => {
 		let actif = true;
@@ -30,9 +51,10 @@ export default function NotificationBell() {
 				]);
 				if (!actif) return;
 				setCount(resultat.count);
-				if (notifications !== null) setItems(notifications);
+				if (notifications !== null) appliquerNotifications(notifications);
+				setError(null);
 			} catch {
-				// Les notifications ne doivent pas bloquer l'application principale.
+				if (actif) setError("Les notifications sont temporairement indisponibles.");
 			}
 		};
 		void actualiser();
@@ -48,29 +70,43 @@ export default function NotificationBell() {
 		setOpen(prochainEtat);
 		if (!prochainEtat) return;
 		try {
-			setItems(await getNotifications(true));
+			appliquerNotifications(await getNotifications(true));
+			setError(null);
 		} catch {
-			setItems([]);
+			setError("Impossible de charger les notifications.");
 		}
 	}
 
 	async function lire(notification: AppNotification): Promise<void> {
 		if (!notification.luLe) {
-			await markNotificationRead(notification.id);
-			setCount((valeur) => Math.max(0, valeur - 1));
-			setItems((courantes) => courantes.filter((item) => item.id !== notification.id));
+			try {
+				await markNotificationRead(notification.id, notification.source);
+				setCount((valeur) => Math.max(0, valeur - 1));
+				setItems((courantes) => courantes.filter(
+					(item) => item.id !== notification.id || item.source !== notification.source,
+				));
+				setError(null);
+			} catch {
+				setError("Impossible de marquer la notification comme lue.");
+			}
 		}
 	}
 
 	async function toutLire(): Promise<void> {
-		await markAllNotificationsRead();
-		setItems([]);
-		setCount(0);
+		try {
+			await markAllNotificationsRead();
+			setItems([]);
+			setCount(0);
+			setError(null);
+		} catch {
+			setError("Impossible de marquer les notifications comme lues.");
+		}
 	}
 
 	return (
 		<div className="relative">
 			<button
+				type="button"
 				className="relative rounded-xl p-2.5 text-slate-500 hover:bg-slate-100"
 				onClick={() => void basculer()}
 				aria-label="Notifications"
@@ -86,16 +122,19 @@ export default function NotificationBell() {
 				<div className="absolute right-0 top-12 z-50 w-96 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
 					<div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
 						<div className="font-bold text-slate-900">Notifications</div>
-						<button className="text-xs font-semibold text-red-600" onClick={() => void toutLire()}>
+						<button type="button" className="text-xs font-semibold text-red-600" onClick={() => void toutLire()}>
 							<CheckCheck size={15} className="mr-1 inline" />Tout lire
 						</button>
 					</div>
 					<div className="max-h-96 overflow-y-auto">
-						{items.length === 0 ? (
+						{error !== null ? (
+							<div className="px-4 py-4 text-center text-sm text-red-600">{error}</div>
+						) : items.length === 0 ? (
 							<div className="px-4 py-8 text-center text-sm text-slate-500">Aucune notification non lue.</div>
 						) : items.map((notification) => (
 							<button
-								key={notification.id}
+								type="button"
+								key={`${notification.source}-${notification.id}`}
 								className="block w-full border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50"
 								onClick={() => void lire(notification)}
 							>

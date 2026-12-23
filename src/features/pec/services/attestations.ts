@@ -15,6 +15,14 @@ export async function getAttestationPreview(id: number): Promise<Blob> {
 	return response.data;
 }
 
+/** `GET /attestations/:id/download` — original PDF file. */
+export async function downloadAttestation(id: number): Promise<Blob> {
+	const response = await api.get<Blob>(apiRoutes.attestationDownload(id), {
+		responseType: "blob",
+	});
+	return response.data;
+}
+
 /** `POST /attestations` — HTTP 201 with no response body. */
 export async function createAttestation(
 	input: CreateAttestationInput,

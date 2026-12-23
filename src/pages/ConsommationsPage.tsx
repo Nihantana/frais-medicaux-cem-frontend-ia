@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Search } from "lucide-react";
 import { ErrorBlock, PageHeader } from "../components/ui";
-import { InfoBlock } from "../components/ui/Feedback";
 import {
   listerConsommations,
   type ConsommationT6Filters,
@@ -12,11 +11,11 @@ import {
 } from "../features/consumption/services/consommations";
 import { formatDate } from "../utils/format";
 
-type Filters = Required<Pick<ConsommationT6Filters, "idp" | "du" | "au">> & {
+type Filters = Required<Pick<ConsommationT6Filters, "refSocial" | "idp" | "du" | "au">> & {
   type: "" | TypeConsommationT6;
 };
 
-const EMPTY_FILTERS: Filters = { type: "", idp: "", du: "", au: "" };
+const EMPTY_FILTERS: Filters = { type: "", refSocial: "", idp: "", du: "", au: "" };
 const amountFormat = new Intl.NumberFormat("fr-FR", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -71,8 +70,14 @@ function consumptionDetail(item: ConsommationT6Item): string {
 }
 
 export default function ConsommationsPage() {
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState<Filters>(EMPTY_FILTERS);
+  const [searchParams] = useSearchParams();
+  const initialFilters: Filters = {
+    ...EMPTY_FILTERS,
+    type: (searchParams.get("type") as Filters["type"]) || "",
+    refSocial: searchParams.get("refSocial") ?? "",
+  };
+  const [filters, setFilters] = useState<Filters>(initialFilters);
+  const [appliedFilters, setAppliedFilters] = useState<Filters>(initialFilters);
   const [page, setPage] = useState(1);
   const [response, setResponse] = useState<ConsommationT6ListResponse | null>(
     null,
@@ -87,6 +92,7 @@ export default function ConsommationsPage() {
       const result = await listerConsommations({
         ...appliedFilters,
         type: appliedFilters.type || undefined,
+        refSocial: appliedFilters.refSocial.trim() || undefined,
         idp: appliedFilters.idp.trim() || undefined,
         du: appliedFilters.du || undefined,
         au: appliedFilters.au || undefined,
@@ -125,16 +131,15 @@ export default function ConsommationsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Suivi des consommations"
-        description="Consultez les médicaments, lunettes et autres éléments enregistrés sur les lignes T6."
+        description="Consultez les médicaments, lunettes et autres éléments enregistrés dans les frais médicaux."
         actions={
           <Link className="btn-secondary" to="/factures/t6">
-            Retour au T6
+            Retour aux frais médicaux
           </Link>
         }
       />
-      <InfoBlock message="Les médicaments proviennent du catalogue français BDPM ou sont saisis manuellement. Les produits manuels sont enregistrés dans le référentiel local et signalés comme à vérifier; la BDPM ne garantit pas la disponibilité à Madagascar." />
       <form
-        className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-5"
+        className="grid items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-6"
         onSubmit={applyFilters}
       >
         <label className="label">
@@ -154,6 +159,16 @@ export default function ConsommationsPage() {
             <option value="LUNETTES">Lunettes</option>
             <option value="AUTRE">Autre</option>
           </select>
+        </label>
+        <label className="label">
+          Facture globale
+          <input
+            className="field mt-1"
+            value={filters.refSocial}
+            onChange={(event) =>
+              setFilters((current) => ({ ...current, refSocial: event.target.value }))
+            }
+          />
         </label>
         <label className="label">
           Bénéficiaire (IDP)
@@ -187,7 +202,7 @@ export default function ConsommationsPage() {
             }
           />
         </label>
-        <button className="btn-primary self-end" type="submit">
+        <button className="btn-primary mb-[0.4rem] h-11" type="submit">
           <Search size={16} /> Filtrer
         </button>
       </form>

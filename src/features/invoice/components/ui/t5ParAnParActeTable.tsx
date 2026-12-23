@@ -23,7 +23,11 @@ export default function T5ParAnParActeTable({
 }: T5ParAnParActeTableProps) {
   const focusedRowRef = useRef<HTMLTableRowElement>(null);
   const [refSocialFilter, setRefSocialFilter] = useState("");
-  const targetRowId = rows.find((row) => row.refSocial === focusRefSocial)?.id;
+  const targetRowId = rows.reduce<number | undefined>(
+    (lastId, row) =>
+      row.refSocial === focusRefSocial ? row.id : lastId,
+    undefined,
+  );
   const focusedRowId = activeRowId ?? targetRowId;
   const visibleRows = useMemo(() => {
     const query = refSocialFilter.trim().toLocaleLowerCase();

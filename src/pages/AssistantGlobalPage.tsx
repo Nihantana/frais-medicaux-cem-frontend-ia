@@ -1,22 +1,40 @@
 import {
   Bot,
   ChevronRight,
+  CircleHelp,
+  Paperclip,
+  RotateCcw,
   Send,
   Sparkles,
   UserRound,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { questionnerAssistantGlobal } from "../features/invoice/services/assistantGlobalAPI";
 
-type Message = { role: "user" | "assistant"; contenu: string };
+type Message = {
+  role: "user" | "assistant";
+  contenu: string;
+  sources?: string[];
+  avertissement?: string;
+  pieceJointe?: string;
+};
+
+const TAILLE_MAX_FICHIER = 10 * 1024 * 1024;
+const TYPES_PAR_EXTENSION: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+};
 
 const suggestions = [
-  "Combien de factures sont en attente de validation ?",
-  "Quelles factures ont des anomalies de contrôle ?",
-  "Résume la situation globale des factures",
-  "Quelles factures ne comportent encore aucun frais médical détaillé ?",
+  "Quels sont les principaux modules ?",
+  "Comment fonctionnent les rôles et permissions ?",
+  "Quelle différence entre le suivi des plafonds et les frais médicaux ?",
+  "À quoi sert le journal d’audit ?",
 ];
 
 export default function AssistantGlobalPage() {
@@ -24,8 +42,10 @@ export default function AssistantGlobalPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fichier, setFichier] = useState<File | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const inputFichierRef = useRef<HTMLInputElement>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
@@ -35,11 +55,14 @@ export default function AssistantGlobalPage() {
     const prefersReducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    container.scrollTo({
-      top: container.scrollHeight,
-      behavior: prefersReducedMotion ? "instant" : "smooth",
+    const animationFrame = window.requestAnimationFrame(() => {
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: prefersReducedMotion ? "instant" : "smooth",
+      });
     });
-  }, [messages, isSending]);
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [messages, isSending, error]);
 
   function playMessageSound(type: "sent" | "received"): void {
     if (!soundEnabled || typeof window.AudioContext === "undefined") return;
@@ -72,17 +95,28 @@ export default function AssistantGlobalPage() {
   async function ask(value: string): Promise<void> {
     const texte = value.trim();
     if (!texte || isSending) return;
+    const pieceJointe = fichier;
     playMessageSound("sent");
     setQuestion("");
     setError(null);
-    setMessages((current) => [...current, { role: "user", contenu: texte }]);
+    setMessages((current) => [
+      ...current,
+      { role: "user", contenu: texte, pieceJointe: pieceJointe?.name },
+    ]);
     setIsSending(true);
     try {
-      const result = await questionnerAssistantGlobal(texte);
+      const result = await questionnerAssistantGlobal(texte, pieceJointe);
       playMessageSound("received");
+      setFichier(null);
+      if (inputFichierRef.current) inputFichierRef.current.value = "";
       setMessages((current) => [
         ...current,
-        { role: "assistant", contenu: result.reponse },
+        {
+          role: "assistant",
+          contenu: result.reponse,
+          sources: result.sources,
+          avertissement: result.avertissement,
+        },
       ]);
     } catch (cause) {
       setError(
@@ -100,8 +134,41 @@ export default function AssistantGlobalPage() {
     void ask(question);
   }
 
+  function choisirFichier(event: ChangeEvent<HTMLInputElement>): void {
+    const selection = event.target.files?.[0] ?? null;
+    if (!selection) return;
+    const extension = `.${selection.name.split(".").pop()?.toLowerCase() ?? ""}`;
+    const typeAttendu = TYPES_PAR_EXTENSION[extension];
+    if (!typeAttendu) {
+      setFichier(null);
+      setError("Choisissez un fichier PDF, JPEG ou PNG.");
+      event.target.value = "";
+      return;
+    }
+    if (selection.size > TAILLE_MAX_FICHIER) {
+      setFichier(null);
+      setError("Le fichier ne doit pas dépasser 10 Mo.");
+      event.target.value = "";
+      return;
+    }
+    setError(null);
+    const fichierNormalise =
+      selection.type === typeAttendu
+        ? selection
+        : new File([selection], selection.name, {
+            type: typeAttendu,
+            lastModified: selection.lastModified,
+          });
+    setFichier(fichierNormalise);
+  }
+
+  function retirerFichier(): void {
+    setFichier(null);
+    if (inputFichierRef.current) inputFichierRef.current.value = "";
+  }
+
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="mx-auto max-w-5xl space-y-5 pb-4">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-red-50 text-red-600 ring-1 ring-red-100">
@@ -115,8 +182,8 @@ export default function AssistantGlobalPage() {
               Assistant global
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              Analyse transversale des factures et de leur circuit de
-              traitement.
+              Une aide commune pour comprendre les fonctionnalités et les
+              règles métier du système.
             </p>
           </div>
         </div>
@@ -126,8 +193,8 @@ export default function AssistantGlobalPage() {
         </span>
       </header>
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-2 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <section className="flex h-[min(72vh,48rem)] min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-slate-100 bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
               <Bot size={20} />
@@ -135,19 +202,30 @@ export default function AssistantGlobalPage() {
             <div>
               <h2 className="font-bold text-slate-900">Conversation</h2>
               <p className="text-xs text-slate-500">
-                Réponses fondées sur les 200 factures les plus récemment
-                modifiées.
+                Base de connaissances commune · données selon vos accès
               </p>
             </div>
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-slate-400">
-              Les réponses sont générées par IA
-            </span>
+          <div className="flex items-center justify-between gap-2 sm:justify-end">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMessages([]);
+                  setError(null);
+                  retirerFichier();
+                }}
+                disabled={isSending}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <RotateCcw size={14} />
+                Nouvelle conversation
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSoundEnabled((enabled) => !enabled)}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-200"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
               aria-label={
                 soundEnabled ? "Désactiver les sons" : "Activer les sons"
               }
@@ -162,7 +240,7 @@ export default function AssistantGlobalPage() {
 
         <div
           ref={messagesContainerRef}
-          className="thin-scrollbar max-h-[65vh] min-h-[25rem] space-y-5 overflow-y-auto bg-slate-50/70 p-4 md:p-6"
+          className="thin-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto bg-slate-50/70 p-4 md:p-6"
           aria-live="polite"
           aria-relevant="additions"
         >
@@ -171,9 +249,9 @@ export default function AssistantGlobalPage() {
               <Bot size={17} />
             </div>
             <div className="rounded-2xl rounded-tl-md border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-700 shadow-sm">
-              Bonjour ! Je peux rechercher des tendances et des factures à
-              partir des données disponibles. Je ne prends aucune décision
-              métier à votre place.
+              Bonjour ! Je peux vous aider à comprendre les modules, les règles
+              métier et les informations disponibles selon vos accès. Je ne
+              modifie aucune donnée et ne prends pas de décision à votre place.
             </div>
           </div>
 
@@ -190,13 +268,37 @@ export default function AssistantGlobalPage() {
                 </div>
               )}
               <div
-                className={`max-w-3xl whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 shadow-sm ${
+                className={`max-w-[min(90%,48rem)] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 shadow-sm ${
                   message.role === "user"
                     ? "rounded-tr-md bg-red-600 text-white"
                     : "rounded-tl-md border border-slate-200 bg-white text-slate-700"
                 }`}
               >
                 {message.contenu}
+                {message.role === "user" && message.pieceJointe && (
+                  <div className="mt-2 flex items-center gap-1.5 text-xs text-red-100">
+                    <Paperclip size={13} />
+                    <span className="max-w-56 truncate">{message.pieceJointe}</span>
+                  </div>
+                )}
+                {message.role === "assistant" && message.sources && message.sources.length > 0 && (
+                  <div className="mt-3 border-t border-slate-200 pt-2.5" aria-label="Sources utilisées">
+                    <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">Sources</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {message.sources.map((source) => (
+                        <span key={source} className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
+                          {source}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {message.role === "assistant" && message.avertissement && (
+                  <p className="mt-2.5 flex items-start gap-1.5 text-xs leading-5 text-slate-500">
+                    <CircleHelp size={14} className="mt-0.5 shrink-0 text-slate-400" />
+                    {message.avertissement}
+                  </p>
+                )}
               </div>
               {message.role === "user" && (
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-600">
@@ -207,22 +309,27 @@ export default function AssistantGlobalPage() {
           ))}
 
           {messages.length === 0 && (
-            <div className="grid gap-2 pt-1 sm:grid-cols-2">
+            <div className="mx-auto w-full max-w-3xl pt-1">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Exemples de questions
+              </p>
+              <div className="flex flex-wrap gap-2">
               {suggestions.map((suggestion) => (
                 <button
                   key={suggestion}
                   type="button"
                   onClick={() => void ask(suggestion)}
                   disabled={isSending}
-                  className="assistant-suggestion group flex min-h-14 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm font-medium text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-red-200 hover:bg-red-50/60 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="assistant-suggestion group inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-left text-xs font-medium text-slate-600 transition hover:border-red-200 hover:bg-red-50/60 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {suggestion}
                   <ChevronRight
-                    size={17}
+                    size={13}
                     className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-red-600"
                   />
                 </button>
               ))}
+              </div>
             </div>
           )}
 
@@ -234,12 +341,17 @@ export default function AssistantGlobalPage() {
               <div
                 className="flex items-center rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
                 role="status"
-                aria-label="L’assistant rédige une réponse"
+                aria-label="L’assistant prépare une réponse"
               >
                 <span className="assistant-typing-indicator" aria-hidden="true">
                   <span />
                   <span />
                   <span />
+                </span>
+                <span className="ml-2 text-xs text-slate-500">
+                  {fichier
+                    ? "Lecture du fichier en cours…"
+                    : "L’assistant prépare une réponse…"}
                 </span>
               </div>
             </div>
@@ -257,29 +369,70 @@ export default function AssistantGlobalPage() {
 
         <form
           onSubmit={submit}
-          className="flex gap-2 border-t border-slate-100 bg-white p-4 md:p-5"
+          className="border-t border-slate-100 bg-white p-4 md:p-5"
         >
-          <input
-            className="field min-w-0 flex-1 rounded-xl border-slate-200 px-4 text-sm focus:border-red-400 focus:ring-red-100"
-            value={question}
-            onChange={(event) => setQuestion(event.target.value)}
-            placeholder="Posez une question sur les factures…"
-            disabled={isSending}
-            aria-label="Votre question à l’assistant"
-          />
-          <button
-            type="submit"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 font-semibold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-100 disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={isSending || question.trim() === ""}
-            aria-label="Envoyer"
-          >
-            <Send size={17} />
-            <span className="hidden sm:inline">Envoyer</span>
-          </button>
+          {fichier && (
+            <div className="mx-auto mb-2 flex max-w-3xl items-center justify-between gap-3 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-sm text-slate-700">
+              <div className="flex min-w-0 items-center gap-2">
+                <Paperclip size={16} className="shrink-0 text-red-600" />
+                <span className="truncate font-medium">{fichier.name}</span>
+                <span className="shrink-0 text-xs text-slate-500">
+                  {(fichier.size / (1024 * 1024)).toFixed(1)} Mo
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={retirerFichier}
+                disabled={isSending}
+                className="rounded-lg p-1.5 text-slate-500 transition hover:bg-white hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:opacity-50"
+                aria-label={`Retirer le fichier ${fichier.name}`}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
+          <div className="mx-auto flex max-w-3xl items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm transition focus-within:border-red-300 focus-within:ring-4 focus-within:ring-red-50">
+            <input
+              ref={inputFichierRef}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+              onChange={choisirFichier}
+              className="sr-only"
+              tabIndex={-1}
+              aria-label="Joindre un fichier PDF, JPEG ou PNG"
+            />
+            <button
+              type="button"
+              onClick={() => inputFichierRef.current?.click()}
+              disabled={isSending}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:opacity-50"
+              aria-label="Joindre un fichier PDF, JPEG ou PNG"
+              title="Joindre un fichier (PDF, JPEG ou PNG, 10 Mo max.)"
+            >
+              <Paperclip size={18} />
+            </button>
+            <input
+              className="min-h-11 min-w-0 flex-1 bg-transparent px-3 text-sm text-slate-800 outline-none placeholder:text-slate-400"
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+              placeholder="Posez une question sur le système…"
+              disabled={isSending}
+              aria-label="Votre question à l’assistant"
+            />
+            <button
+              type="submit"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 font-semibold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-red-200 disabled:cursor-not-allowed disabled:bg-slate-300"
+              disabled={isSending || question.trim() === ""}
+              aria-label="Envoyer la question"
+            >
+              <Send size={17} />
+              <span className="hidden sm:inline">Envoyer</span>
+            </button>
+          </div>
+          <p className="mx-auto mt-2 max-w-3xl px-1 text-xs text-slate-400">
+            PDF, JPEG ou PNG · 10 Mo maximum · fichier traité en mémoire sans conservation.
+          </p>
         </form>
-        <p className="px-5 pb-4 text-center text-xs text-slate-400">
-          Vérifiez les informations importantes dans les données sources.
-        </p>
       </section>
     </div>
   );

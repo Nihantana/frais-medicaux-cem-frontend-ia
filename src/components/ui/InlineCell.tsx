@@ -1,11 +1,12 @@
-import { Check, Pencil, X } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useState } from "react";
+import { focusAdjacentEditableCell } from "../../utils/editableCellNavigation";
 
 /**
  * Table cell that turns into an input on click.
  *
  * `options` switches the editor to a select; without it the value is edited as
- * free text. Enter or the check button commits, Escape or the cross cancels.
+ * free text. Enter or Tab commits, while Escape cancels.
  */
 export function InlineCell({
 	value,
@@ -34,9 +35,26 @@ export function InlineCell({
 		setEditing(false);
 	};
 
+	const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+		if (event.key === "Enter") {
+			event.preventDefault();
+			commit();
+		}
+		if (event.key === "Escape") setEditing(false);
+		if (event.key === "Tab") {
+			if (focusAdjacentEditableCell(event.currentTarget, event.shiftKey ? -1 : 1)) {
+				event.preventDefault();
+			}
+			commit();
+		}
+	};
+
 	if (!editing) {
 		return (
 			<button
+				data-editable-cell="true"
+				data-editable-cell-locked={disabled ? "true" : undefined}
+				data-editable-cell-trigger="true"
 				onClick={startEditing}
 				disabled={disabled}
 				className="group inline-flex max-w-full items-center gap-2 text-left text-sm text-slate-700 hover:text-slate-950"
@@ -54,16 +72,17 @@ export function InlineCell({
 
 	if (options && options.length > 0) {
 		return (
-			<div className="flex items-center gap-1">
+			<div
+				data-editable-cell="true"
+				data-editable-cell-locked={disabled ? "true" : undefined}
+				className="flex items-center gap-1"
+			>
 				<select
 					autoFocus
 					className="h-8 rounded-lg border border-red-300 px-2 text-xs outline-none"
 					value={draft}
 					onChange={(event) => setDraft(event.target.value)}
-					onKeyDown={(event) => {
-						if (event.key === "Enter") commit();
-						if (event.key === "Escape") setEditing(false);
-					}}
+					onKeyDown={handleKeyDown}
 				>
 					{options.map((option) => (
 						<option key={option} value={option}>
@@ -71,50 +90,23 @@ export function InlineCell({
 						</option>
 					))}
 				</select>
-				<button
-					className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50"
-					onClick={commit}
-					aria-label="Valider"
-				>
-					<Check size={14} />
-				</button>
-				<button
-					className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
-					onClick={() => setEditing(false)}
-					aria-label="Annuler"
-				>
-					<X size={14} />
-				</button>
 			</div>
 		);
 	}
 
 	return (
-		<div className="flex items-center gap-1">
+		<div
+			data-editable-cell="true"
+			data-editable-cell-locked={disabled ? "true" : undefined}
+			className="flex items-center gap-1"
+		>
 			<input
 				autoFocus
 				className="h-8 min-w-32 rounded-lg border border-red-300 px-2 text-xs outline-none"
 				value={draft}
 				onChange={(event) => setDraft(event.target.value)}
-				onKeyDown={(event) => {
-					if (event.key === "Enter") commit();
-					if (event.key === "Escape") setEditing(false);
-				}}
+				onKeyDown={handleKeyDown}
 			/>
-			<button
-				className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50"
-				onClick={commit}
-				aria-label="Valider"
-			>
-				<Check size={14} />
-			</button>
-			<button
-				className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
-				onClick={() => setEditing(false)}
-				aria-label="Annuler"
-			>
-				<X size={14} />
-			</button>
 		</div>
 	);
 }

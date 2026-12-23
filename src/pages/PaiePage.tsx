@@ -71,8 +71,8 @@ export default function PaiePage() {
       />
       {error && <ErrorBlock message={error} onRetry={() => void load()} />}
 
-      <section className="panel grid grid-cols-1 items-end gap-3 p-4 print:hidden md:grid-cols-[12rem_11rem] xl:grid-cols-[12rem_11rem_minmax(12rem,1fr)_auto_auto]">
-        <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold text-slate-600">
+      <section className="panel flex flex-wrap items-end gap-3 p-4 print:hidden">
+        <label className="flex w-full min-w-0 flex-col gap-1.5 text-xs font-bold text-slate-600 sm:w-48">
           Mois de paie
           <input
             type="month"
@@ -83,7 +83,7 @@ export default function PaiePage() {
         </label>
 
         <button
-          className="btn-primary h-11 w-full"
+          className="btn-primary h-11"
           onClick={() => void load()}
           disabled={loading}
         >
@@ -91,8 +91,8 @@ export default function PaiePage() {
           Actualiser
         </button>
 
-        <div className="grid min-w-0 grid-cols-[minmax(8rem,1fr)_auto] items-end gap-2 md:col-span-2 xl:col-span-1">
-          <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold text-slate-600">
+        <div className="flex w-full min-w-0 items-end gap-2 sm:flex-1 xl:max-w-xl">
+          <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs font-bold text-slate-600">
             État par matricule
             <input
               className="field h-11"

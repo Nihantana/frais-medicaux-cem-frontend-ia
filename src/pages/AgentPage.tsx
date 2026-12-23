@@ -1,5 +1,5 @@
 import { IdCard, Plus, RefreshCw, Search } from "lucide-react";
-import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AgentForm } from "../features/agents/components/AgentForm";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { DataTable, type Column } from "../components/ui/DataTable";
@@ -13,6 +13,7 @@ import { useReferentials } from "../features/referentials/hooks/useReferentials"
 import { useAsyncLoader } from "../hooks/useAsyncLoader";
 import {
 	createAgent,
+	getAgentCard,
 	listAgents,
 	listAgentsFiltered,
 	searchAgentsByFirstName,
@@ -21,7 +22,6 @@ import {
 	updateAgentCard,
 	updateAgentInformation,
 } from "../features/agents/services/agents";
-import { resolveAgentCardUrl } from "../services/api";
 import type {
 	AgentItem,
 	AgentStructureFilter,
@@ -82,6 +82,32 @@ export default function AgentPage() {
 		null,
 	);
 	const [cardPreviewError, setCardPreviewError] = useState(false);
+	const [cardPreviewUrl, setCardPreviewUrl] = useState<string | null>(null);
+
+	useEffect(() => {
+		let cancelled = false;
+		let objectUrl: string | null = null;
+		if (!cardPreviewTarget) {
+			setCardPreviewUrl(null);
+			return;
+		}
+		setCardPreviewUrl(null);
+		void getAgentCard(String(cardPreviewTarget.matricule))
+			.then((blob) => {
+				if (!blob.type.startsWith("image/")) {
+					throw new Error("Le serveur n'a pas renvoyé une image valide.");
+				}
+				objectUrl = URL.createObjectURL(blob);
+				if (!cancelled) setCardPreviewUrl(objectUrl);
+			})
+			.catch(() => {
+				if (!cancelled) setCardPreviewError(true);
+			});
+		return () => {
+			cancelled = true;
+			if (objectUrl) URL.revokeObjectURL(objectUrl);
+		};
+	}, [cardPreviewTarget]);
 	const [cardFile, setCardFile] = useState<File | null>(null);
 	const [cardError, setCardError] = useState<string | null>(null);
 	const [deleteTarget, setDeleteTarget] = useState<AgentRow | null>(null);
@@ -740,12 +766,12 @@ export default function AgentPage() {
 						{cardPreviewError ? (
 							<ErrorBlock message="Impossible de charger la carte professionnelle." />
 						) : (
-							<img
-								src={resolveAgentCardUrl(cardPreviewTarget.matricule)}
+							cardPreviewUrl ? <img
+								src={cardPreviewUrl}
 								alt={`Carte professionnelle de ${cardPreviewTarget.nom} ${cardPreviewTarget.prenom}`}
 								className="block max-h-[72vh] max-w-full rounded-md bg-white object-contain shadow-xl ring-1 ring-slate-300"
 								onError={() => setCardPreviewError(true)}
-							/>
+							/> : <span className="text-sm text-slate-500">Chargement de la carte…</span>
 						)}
 					</div>
 				)}

@@ -6,7 +6,7 @@ export const TypeContrainte = {
 export type TypeContrainte  = typeof TypeContrainte [keyof typeof TypeContrainte];
 
 /** A tracked target is either an act category or a single act. */
-export type CibleType = "categorie" | "acte";
+export type CibleType = "categorie" | "acte" | "consommation";
 
 /**
  * Option rendered by the "Maj T5" dropdown and reused by the T5 pages.
@@ -15,7 +15,7 @@ export type CibleType = "categorie" | "acte";
 export type DropdownOption = {
     id: number;
     label: string;
-    typeContrainte: TypeContrainte;
+    typeContrainte?: TypeContrainte;
     type: CibleType;
     /** Annual ceiling in MGA (PLAFOND_ANNUEL / PLAFOND_ACTE_ET_ANNUEL). */
     plafondParAn?: number;
@@ -28,4 +28,5 @@ export type DropdownOption = {
     /** Parent category, when the target is an act. */
     categorieActeId?: number;
     categorieActe?: string;
+    consommationType?: "MEDICAMENT" | "LUNETTES" | "AUTRE";
 };

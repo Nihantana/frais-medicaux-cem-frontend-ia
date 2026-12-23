@@ -42,12 +42,9 @@ function dernierMouvementDeType(
 		);
 }
 
-function dernierMouvementDeTypes(
-	facture: FactureGlobaleListeeResponseDto,
-	types: readonly string[],
-) {
+function dernierMouvementAvecRemarque(facture: FactureGlobaleListeeResponseDto) {
 	return facture.mouvements
-		.filter((mouvement) => types.includes(mouvement.type))
+		.filter((mouvement) => mouvement.remarque?.trim())
 		.reduce<typeof facture.mouvements[number] | null>(
 			(dernier, mouvement) =>
 				dernier === null || mouvement.id > dernier.id ? mouvement : dernier,
@@ -63,10 +60,7 @@ export function mapFactureGlobaleResponse(
 	const retourPrestataire = dernierMouvementDeType(facture, "RETOUR_PRESTATAIRE");
 	const receptionApresModification = dernierMouvementDeType(facture, "RECEPTION_APRES_MODIFICATION");
 	const retourCorrection = dernierMouvementDeType(facture, "RETOUR_POUR_CORRECTION");
-	const dernierMouvementRemarque2 = dernierMouvementDeTypes(facture, [
-		"ENVOI_VALIDATION",
-		"RETOUR_POUR_CORRECTION",
-	]);
+	const dernierMouvementRemarque2 = dernierMouvementAvecRemarque(facture);
 	const validation = dernierMouvementDeType(facture, "VALIDATION");
 	const sortie = dernierMouvementDeType(facture, "SORTIE");
 	const montantTotal = toAmount(facture.montantTotal, "montant total", facture.id);

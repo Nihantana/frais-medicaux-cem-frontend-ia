@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MessageSquare, Sparkles, X } from "lucide-react";
 import { FactureGlobaleTable } from "../features/invoice";
 import { AddRowButton, CancelRowButton, ConfirmDialog, ErrorBlock, LoadingState, PageHeader, SaveRowButton, ToastViewport } from "../components/ui";
@@ -16,6 +16,7 @@ import ControleFactureIAPanel from "../features/invoice/components/ui/ControleFa
 import DiscussionFacturePanel from "../features/invoice/components/ui/DiscussionFacturePanel";
 import useControleFactureIA from "../features/invoice/hooks/useControleFactureIA";
 import { getFactureTransitions } from "../features/invoice/services/serviceAPI";
+import { suivreFacturesActualisees } from "../features/invoice/services/factureActualisationAPI";
 import type { FactureWorkflowBody } from "../features/invoice/services/serviceAPI";
 import type { TransitionFactureResponseDto } from "../api/domains/facture";
 
@@ -75,6 +76,9 @@ export default function FactureGlobalePage() {
 	const { rows, addRowId, selectedRowId, selectRow, isLoaded, loadError, reload, updateCell, addAttachment, removeAttachment, downloadAttachment, refreshRows, restoreRow } = useFactureGlobaleRows(prestataires);
 	const rowActions = useFactureGlobaleRowActions(rows, reload);
 	const rowEditing = useInvoiceRowEditing(rows, addRowId, updateCell, restoreRow, refreshRows, canEditRows);
+	const [realtimeError, setRealtimeError] = useState<string | null>(null);
+	const hasActiveRowRef = useRef(false);
+	const pendingRealtimeRefreshRef = useRef(false);
 	const { containerRef, addRowRef, isAddRowVisible, focusAddRow } = useScrollToAddInvoiceRow(isLoaded);
 	const activeRow = useMemo(
 		() => rows.find((row) => row.id === selectedRowId) ?? null,
@@ -82,6 +86,59 @@ export default function FactureGlobalePage() {
 	);
 	const canActOnSelectedRow = (canEditRows || canValidateInvoices || canSendForValidation) && selectedRowId !== null && activeRow !== null && !rowEditing.hasActiveRow;
 	const controleIA = useControleFactureIA(activeRow?.id ?? null);
+
+	useEffect(() => {
+		hasActiveRowRef.current = rowEditing.hasActiveRow;
+		if (!hasActiveRowRef.current && pendingRealtimeRefreshRef.current) {
+			pendingRealtimeRefreshRef.current = false;
+			void reload();
+		}
+	}, [reload, rowEditing.hasActiveRow]);
+
+	useEffect(() => {
+		let cancelled = false;
+		let unsubscribe: (() => void) | null = null;
+		const refreshRows = () => {
+			if (cancelled) return;
+			if (hasActiveRowRef.current) {
+				pendingRealtimeRefreshRef.current = true;
+				return;
+			}
+			void reload();
+		};
+
+		void suivreFacturesActualisees(
+			refreshRows,
+			() => {
+				if (!cancelled) {
+					setRealtimeError("La synchronisation temps réel des factures est indisponible.");
+				}
+			},
+			(connected) => {
+				if (cancelled) return;
+				if (connected) {
+					setRealtimeError(null);
+					refreshRows();
+				} else {
+					setRealtimeError("La synchronisation temps réel des factures est interrompue.");
+				}
+			},
+		)
+			.then((stop) => {
+				if (cancelled) stop();
+				else unsubscribe = stop;
+			})
+			.catch(() => {
+				if (!cancelled) {
+					setRealtimeError("La synchronisation temps réel des factures est indisponible.");
+				}
+			});
+
+		return () => {
+			cancelled = true;
+			unsubscribe?.();
+		};
+	}, [reload]);
 
 	useEffect(() => {
 		if (!canSendForValidation) return;
@@ -280,6 +337,11 @@ export default function FactureGlobalePage() {
 								onRetry={() => void reloadMajT5Options()}
 							/>
 						</div>
+					)}
+					{realtimeError && (
+						<p className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
+							{realtimeError}
+						</p>
 					)}
 					{loadError ? (
 						<ErrorBlock

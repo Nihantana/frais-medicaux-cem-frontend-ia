@@ -33,7 +33,11 @@ export default function T5LibelleCell({
 	if (targetType === "categorie" && actes.length > 0) {
 		const hasCurrentValue = value !== "" && !actes.some((acte) => acte.label === value);
 		return (
-			<td className={className}>
+			<td
+				data-editable-cell="true"
+				data-editable-cell-locked={isLocked ? "true" : undefined}
+				className={className}
+			>
 				<select
 					className="w-full min-w-0 bg-transparent outline-none"
 					value={value}

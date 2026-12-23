@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, X } from "lucide-react";
+import { focusAdjacentEditableCell } from "../../utils/editableCellNavigation";
 
 type Props = {
 	value: number;
@@ -49,6 +49,8 @@ export default function EditableNumberCell({
 
 	return (
 		<td
+			data-editable-cell="true"
+			data-editable-cell-locked={isLocked ? "true" : undefined}
 			className={`relative h-full truncate text-left text-sm font-semibold tabular-nums ${isLocked ? "cursor-not-allowed bg-slate-100 text-slate-400" : "cursor-text hover:bg-red-50/40"} ${className}`}
 			onClick={startEditing}
 			onMouseLeave={closeIfUnchanged}
@@ -68,34 +70,19 @@ export default function EditableNumberCell({
 								if (numericPattern.test(nextDraft)) setDraft(nextDraft);
 							}}
 							onKeyDown={(event) => {
-								if (event.key === "Enter") commit();
+								if (event.key === "Enter") {
+									event.preventDefault();
+									commit();
+								}
+								if (event.key === "Tab") {
+									if (focusAdjacentEditableCell(event.currentTarget, event.shiftKey ? -1 : 1)) {
+										event.preventDefault();
+									}
+									commit();
+								}
 								if (event.key === "Escape") setEditing(false);
 							}}
 						/>
-						<span className="flex shrink-0 gap-0.5">
-							<button
-								type="button"
-								className="rounded-md p-1.5 text-emerald-600 transition hover:bg-emerald-50"
-								onClick={(event) => {
-									event.stopPropagation();
-									commit();
-								}}
-								aria-label="Valider"
-							>
-								<Check size={14} />
-							</button>
-							<button
-								type="button"
-								className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-100"
-								onClick={(event) => {
-									event.stopPropagation();
-									setEditing(false);
-								}}
-								aria-label="Annuler"
-							>
-								<X size={14} />
-							</button>
-						</span>
 					</div>
 				</>
 			) : (

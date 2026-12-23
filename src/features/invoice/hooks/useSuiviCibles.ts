@@ -4,6 +4,12 @@ import { listSuiviCibles } from "../../../services/suivi-api";
 import { mapSuiviCibles } from "../services/mapSuiviCibles";
 import type { DropdownOption } from "../types/dropDown";
 
+const SUIVIS_CONSOMMATION: DropdownOption[] = [
+	{ id: -1, label: "Médicaments", type: "consommation", consommationType: "MEDICAMENT" },
+	{ id: -2, label: "Lunettes", type: "consommation", consommationType: "LUNETTES" },
+	{ id: -3, label: "Autres consommations", type: "consommation", consommationType: "AUTRE" },
+];
+
 /**
  * Loads the tracked T5 targets (categories and acts) from `/suivis/cibles`.
  * The backend uses today's date when no date is supplied.
@@ -17,7 +23,7 @@ export default function useSuiviCibles() {
 		try {
 			const response = await listSuiviCibles();
 			if (isStale()) return;
-			setOptions(mapSuiviCibles(response));
+			setOptions([...mapSuiviCibles(response), ...SUIVIS_CONSOMMATION]);
 			setError(null);
 		} catch (reason) {
 			if (isStale()) return;

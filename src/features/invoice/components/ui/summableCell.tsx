@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Check, X } from "lucide-react";
+import { focusAdjacentEditableCell } from "../../../../utils/editableCellNavigation";
 
 type Props = {
   value: number;
@@ -78,6 +78,8 @@ export default function SummableNumberCell({
 
   return (
     <td
+      data-editable-cell="true"
+      data-editable-cell-locked={isLocked ? "true" : undefined}
       className={`relative h-full cursor-pointer truncate px-3 text-xs hover:bg-slate-50 ${className}`}
       onClick={startEditing}
     >
@@ -88,7 +90,7 @@ export default function SummableNumberCell({
             type="text"
             inputMode="decimal"
             autoFocus
-            className="h-full w-full pr-14"
+            className="h-full w-full"
             placeholder={placeholder}
             value={formatDraft(draft)}
             onChange={(e) => {
@@ -104,32 +106,19 @@ export default function SummableNumberCell({
               }
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter") commit();
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commit();
+              }
+              if (e.key === "Tab") {
+                if (focusAdjacentEditableCell(e.currentTarget, e.shiftKey ? -1 : 1)) {
+                  e.preventDefault();
+                }
+                commit();
+              }
               if (e.key === "Escape") cancel();
             }}
           />
-          <span className="absolute right-1 top-1/2 -translate-y-1/2 flex gap-1">
-            <button
-              className="cursor-pointer rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50"
-              onClick={(e) => {
-                e.stopPropagation();
-                commit();
-              }}
-              aria-label="Valider"
-            >
-              <Check size={14} />
-            </button>
-            <button
-              className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
-              onClick={(e) => {
-                e.stopPropagation();
-                cancel();
-              }}
-              aria-label="Annuler"
-            >
-              <X size={14} />
-            </button>
-          </span>
         </>
       ) : (
         value === 0 && emptyValue

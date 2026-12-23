@@ -20,6 +20,7 @@ import { listAgents } from "../features/agents/services/agents";
 import {
 	approveAttestation,
 	createAttestation,
+	downloadAttestation,
 	getAttestationPreview,
 	listAttestations,
 	rejectAttestation,
@@ -360,6 +361,23 @@ export default function PriseEnChargePage() {
 			}
 		} finally {
 			if (requestId === previewRequestId.current) setPreviewLoading(false);
+		}
+	}
+
+	async function handleDownload(attestation: Attestation): Promise<void> {
+		try {
+			const file = await downloadAttestation(attestation.id);
+			if (file.type !== "application/pdf") {
+				throw new Error("Le serveur n'a pas renvoyé un fichier PDF valide.");
+			}
+			const url = URL.createObjectURL(file);
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = `attestation-${attestation.id}.pdf`;
+			link.click();
+			URL.revokeObjectURL(url);
+		} catch (caught) {
+			notify(errorMessage(caught, "Impossible de télécharger l'attestation."), "error");
 		}
 	}
 
@@ -769,7 +787,18 @@ export default function PriseEnChargePage() {
 											</button>}
 										</>
 									)
-								: undefined
+								: statusFilter === "VALIDEE"
+									? (row) => (
+										<button
+											className="btn-ghost text-sky-700"
+											title="Télécharger l'attestation PDF"
+											aria-label="Télécharger l'attestation PDF"
+											onClick={() => void handleDownload(row)}
+										>
+											<Download size={15} />
+										</button>
+									)
+									: undefined
 						}
 					/>
 				)}

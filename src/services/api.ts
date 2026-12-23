@@ -297,6 +297,7 @@ export const apiRoutes = {
 	approveAttestation: (id: number) => `/attestations/${id}/approval`,
 	rejectAttestation: (id: number) => `/attestations/${id}/rejection`,
 	attestationPreview: (id: number) => `/attestations/${id}/preview`,
+	attestationDownload: (id: number) => `/attestations/${id}/download`,
 };
 
 /** Thin helpers that resolve directly to the response body. */

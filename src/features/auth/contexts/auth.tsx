@@ -75,6 +75,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     document.documentElement.style.colorScheme = theme;
   }, [theme]);
 
+  useEffect(() => {
+    if (user === null) return;
+
+    let active = true;
+    const refreshPermissions = async () => {
+      try {
+        const nextPermissions = await fetchMyPermissions();
+        if (active) {
+          setPermissions(nextPermissions);
+          setError(null);
+        }
+      } catch (cause: unknown) {
+        if (active) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Impossible d'actualiser les permissions.",
+          );
+        }
+      }
+    };
+    const intervalle = window.setInterval(
+      () => void refreshPermissions(),
+      60_000,
+    );
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalle);
+    };
+  }, [user?.id]);
+
   return (
     <AuthContext.Provider
       value={{

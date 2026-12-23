@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
-import { Copy, MoreHorizontal, Search, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Copy, History, MessageSquareText, MoreHorizontal, Search, X } from "lucide-react";
 import { factureGlobaleColumns } from "../../data/tableColumn";
 import DropDownCell from "./dropDownCell";
 import EditableDateCell from "./editableDateCell";
 import EditableMonthCell from "./editableMonthCell";
 import { EditableNumberCell, EditableStringCell } from "../../../../components/ui";
 import { Badge } from "../../../../components/ui/Badge";
+import { Modal } from "../../../../components/ui/Modal";
 import {
     FACTURE_GLOBALE_UPDATE_KEYS,
     numberColumn,
@@ -16,6 +18,7 @@ import { personnelFactureGlobaleEditableColumns } from "../../data/tableColumn";
 import { useAuth } from "../../../auth";
 import PrestataireDropdownCell from "./prestataireDropdownCell";
 import InvoiceAttachmentsCell from "./invoiceAttachmentsCell";
+import InvoiceMovementHistoryModal from "./InvoiceMovementHistoryModal";
 import { COMPUTED_AMOUNT_KEYS } from "../../utils/invoiceAmounts";
 
 import {
@@ -149,6 +152,46 @@ export default function FactureGlobaleTable({
         year: "",
     });
     const [copiedRefSocialId, setCopiedRefSocialId] = useState<number | null>(null);
+    const [remarqueSelectionnee, setRemarqueSelectionnee] = useState<{
+        refSocial: string;
+        texte: string;
+    } | null>(null);
+    const [historiqueSelectionne, setHistoriqueSelectionne] =
+        useState<FactureGlobaleRow | null>(null);
+
+    function renderRemarqueCell(row: FactureGlobaleRow, cellClass: string) {
+        const texte = row.remarques2.trim();
+        return (
+            <td key="remarques2" className={cellClass}>
+                {texte ? (
+                    <button
+                        type="button"
+                        className="group flex w-full items-start gap-1 text-left text-slate-700 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-500"
+                        title="Afficher la remarque complète"
+                        aria-label={`Afficher la remarque complète de la facture ${row.refSocial}`}
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            setRemarqueSelectionnee({
+                                refSocial: row.refSocial,
+                                texte,
+                            });
+                        }}
+                    >
+                        <span className="line-clamp-2 min-w-0 flex-1 whitespace-pre-line break-words text-xs leading-4">
+                            {texte}
+                        </span>
+                        <MessageSquareText
+                            size={14}
+                            aria-hidden="true"
+                            className="mt-0.5 shrink-0 text-slate-400 group-hover:text-red-600"
+                        />
+                    </button>
+                ) : (
+                    <span className="text-slate-400">—</span>
+                )}
+            </td>
+        );
+    }
 
     async function copyRefSocial(row: FactureGlobaleRow): Promise<void> {
         const value = row.refSocial.trim();
@@ -402,7 +445,7 @@ export default function FactureGlobaleTable({
                                 </th>
                             );
                         })}
-                        <th className="w-28 border-b border-slate-200 px-4 py-3 text-right text-[10px] font-extrabold uppercase tracking-wide">
+                        <th className="w-36 border-b border-slate-200 px-4 py-3 text-right text-[10px] font-extrabold uppercase tracking-wide">
                         Actions
                         </th>
                     </tr>
@@ -473,6 +516,9 @@ export default function FactureGlobaleTable({
                                     }
 
                                     const value = row[column.key];
+                                    if (column.key === "remarques2") {
+                                        return renderRemarqueCell(row, cellClass);
+                                    }
                                     if (column.key === "refSocial") {
                                         return (
                                             <td key={column.key} className={cellClass}>
@@ -570,6 +616,10 @@ export default function FactureGlobaleTable({
                                     }
 
                                     const value = row[column.key];
+
+                                    if (column.key === "remarques2") {
+                                        return renderRemarqueCell(row, cellClass);
+                                    }
 
                                     if (column.key === "localite") {
                                         return (
@@ -845,21 +895,38 @@ export default function FactureGlobaleTable({
                                     );
                                 })
                             )}
-                            <td className="w-28 px-3 py-3 text-right">
-                                {row.id !== addRowId && canOpenActions && (
-                                    <button
-                                        type="button"
-                                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-600 shadow-sm transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            onOpenActions(row.id);
-                                        }}
-                                        disabled={activeRowId !== null && activeRowId !== row.id}
-                                        title="Actions de la facture"
-                                    >
-                                        <MoreHorizontal size={15} />
-                                        Actions
-                                    </button>
+                            <td className="w-36 px-3 py-3 text-right">
+                                {row.id !== addRowId && (
+                                    <div className="inline-flex items-center justify-end gap-1.5">
+                                        <button
+                                            type="button"
+                                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                            onClick={(event) => {
+                                                event.stopPropagation();
+                                                setHistoriqueSelectionne(row);
+                                            }}
+                                            disabled={activeRowId !== null && activeRowId !== row.id}
+                                            title="Historique des mouvements"
+                                            aria-label={`Afficher l’historique de la facture ${row.refSocial}`}
+                                        >
+                                            <History size={16} aria-hidden="true" />
+                                        </button>
+                                        {canOpenActions && (
+                                            <button
+                                                type="button"
+                                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-600 shadow-sm transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    onOpenActions(row.id);
+                                                }}
+                                                disabled={activeRowId !== null && activeRowId !== row.id}
+                                                title="Actions de la facture"
+                                            >
+                                                <MoreHorizontal size={15} />
+                                                Actions
+                                            </button>
+                                        )}
+                                    </div>
                                 )}
                             </td>
 
@@ -868,6 +935,31 @@ export default function FactureGlobaleTable({
 
                 </tbody>
             </table>
+            {remarqueSelectionnee !== null &&
+                createPortal(
+                    <Modal
+                        open
+                        title={`Remarque 2 — ${remarqueSelectionnee.refSocial}`}
+                        description="Dernière remarque saisie lors d’une action sur la facture."
+                        onClose={() => setRemarqueSelectionnee(null)}
+                        width="max-w-2xl"
+                    >
+                        <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
+                            {remarqueSelectionnee.texte}
+                        </p>
+                    </Modal>,
+                    document.body,
+                )}
+            {historiqueSelectionne !== null && (
+                <InvoiceMovementHistoryModal
+                    key={historiqueSelectionne.id}
+                    factureId={historiqueSelectionne.id}
+                    refSocial={historiqueSelectionne.refSocial}
+                    numeroFacture={historiqueSelectionne.numFacture}
+                    prestataire={historiqueSelectionne.nomEtablissement}
+                    onClose={() => setHistoriqueSelectionne(null)}
+                />
+            )}
         </div>
     );
 }

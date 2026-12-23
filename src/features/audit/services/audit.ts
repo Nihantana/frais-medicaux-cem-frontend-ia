@@ -24,6 +24,21 @@ export interface AuditActionsPage {
   limit: number;
 }
 
+export interface AuditActionFilters {
+  q?: string;
+  resultat?: AuditResult;
+  dateDebut?: string;
+  dateFin?: string;
+  acteur?: string;
+  methode?: string;
+  cible?: string;
+}
+
+export type AuditActionsQuery = AuditActionFilters & {
+  page: number;
+  limit: number;
+};
+
 export interface UserSessionStatus {
   id: number;
   nom: string;
@@ -109,13 +124,57 @@ export async function streamAuditActions(
   }
 }
 
-export function listAuditActions(params: {
-  page: number;
-  limit: number;
-  q?: string;
-  resultat?: AuditResult;
-}): Promise<AuditActionsPage> {
+export function listAuditActions(
+  params: AuditActionsQuery,
+): Promise<AuditActionsPage> {
   return apiService.get<AuditActionsPage>("/audit/actions", { params });
+}
+
+export async function exportAuditActionsCsv(
+  filters: AuditActionFilters,
+): Promise<void> {
+  const token = await getKeycloakAccessToken();
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value);
+  }
+  const response = await fetch(
+    `${API_BASE_URL.replace(/\/+$/, "")}/audit/actions/export?${params}`,
+    {
+      headers: {
+        Accept: "text/csv",
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+  if (!response.ok) {
+    if (response.status >= 500) {
+      throw new Error(`L’export a échoué (HTTP ${response.status}).`);
+    }
+    const body = await response.text();
+    let message = `L’export a échoué (HTTP ${response.status}).`;
+    try {
+      const payload: unknown = JSON.parse(body);
+      if (typeof payload === "object" && payload !== null && "message" in payload) {
+        const detail = (payload as { message: unknown }).message;
+        if (typeof detail === "string") message = detail;
+        else if (Array.isArray(detail))
+          message = detail.filter((item) => typeof item === "string").join(", ");
+      }
+    } catch {
+      if (body.trim()) message = body;
+    }
+    throw new Error(message);
+  }
+
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "journal-audit.csv";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
 export function listUserSessions(): Promise<UserSessionStatus[]> {

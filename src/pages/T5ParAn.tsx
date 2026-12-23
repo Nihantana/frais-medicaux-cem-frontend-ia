@@ -145,7 +145,7 @@ export default function T5ParAn() {
               focusRefSocial={refSocial}
               activeRowId={activeRowId}
               canEditRows={canEditRows}
-              targetType={cible.type}
+              targetType={cible.type as "acte" | "categorie"}
               targetLabel={cible.label}
               actes={actes}
             />

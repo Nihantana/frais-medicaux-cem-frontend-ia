@@ -192,7 +192,6 @@ export default function T6Page() {
   );
   const [rapprochementFerme, setRapprochementFerme] =
     useState<RapprochementFerme | null>(null);
-  const [clipboardError, setClipboardError] = useState<string | null>(null);
   const [copiedRefSociale, setCopiedRefSociale] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [medicamentSuggestions, setMedicamentSuggestions] = useState<
@@ -504,14 +503,14 @@ export default function T6Page() {
         setMedicamentSearchError(resultat.avertissement);
       } else if (resultat.suggestions.length === 0) {
         setMedicamentSearchError(
-          "Aucun médicament correspondant n’a été trouvé. Saisissez le nom figurant sur l’emballage; il sera ajouté au référentiel lors de l’enregistrement de la ligne T6.",
+          "Aucun médicament correspondant n’a été trouvé. Saisissez le nom figurant sur l’emballage ; il sera ajouté au référentiel lors de l’enregistrement de la ligne de frais.",
         );
       }
     } catch (caught: unknown) {
       setMedicamentSearchError(
         caught instanceof Error
-          ? `${caught.message} Vous pouvez saisir le nom figurant sur l’emballage; il sera ajouté au référentiel lors de l’enregistrement de la ligne T6.`
-          : "La recherche externe est indisponible. Vous pouvez saisir le nom figurant sur l’emballage; il sera ajouté au référentiel lors de l’enregistrement de la ligne T6.",
+          ? `${caught.message} Vous pouvez saisir le nom figurant sur l’emballage ; il sera ajouté au référentiel lors de l’enregistrement de la ligne de frais.`
+          : "La recherche externe est indisponible. Vous pouvez saisir le nom figurant sur l’emballage ; il sera ajouté au référentiel lors de l’enregistrement de la ligne de frais.",
       );
       setMedicamentSuggestions([]);
     } finally {
@@ -521,7 +520,6 @@ export default function T6Page() {
   function selectMedicament(suggestion: MedicamentSuggestion) {
     setDraft((current) => ({
       ...current,
-      libelle: suggestion.nom,
       medicamentNom: suggestion.nom,
       medicamentSourceId: suggestion.sourceId ?? "",
       medicamentSource:
@@ -697,20 +695,6 @@ export default function T6Page() {
     }
   }
 
-  async function pasteRefSocialeFromClipboard() {
-    setClipboardError(null);
-    try {
-      const value = (await navigator.clipboard.readText()).trim();
-      if (value) searchFacture(value);
-    } catch (caught: unknown) {
-      setClipboardError(
-        caught instanceof Error
-          ? `Impossible de lire le presse-papiers : ${caught.message}`
-          : "Impossible de lire le presse-papiers.",
-      );
-    }
-  }
-
   function buildLineBody(): CreateFactureLineBody | UpdateFactureLineBody {
     const moisAffectationMatch = /^([0-9]{4}-[0-9]{2})(?:-[0-9]{2})?/.exec(
       draft.moisAffectation,
@@ -776,10 +760,7 @@ export default function T6Page() {
       };
     }
     return {
-      libelle:
-        draft.typeConsommation === "MEDICAMENT"
-          ? draft.medicamentNom.trim()
-          : draft.libelle.trim(),
+      libelle: draft.libelle.trim(),
       dateActe: draft.dateActe,
       idp: draft.idp.trim(),
       acteId: Number(draft.acteId || acteFromLibelle?.id),
@@ -895,12 +876,20 @@ export default function T6Page() {
         throw new Error("Sélectionnez une facture globale.");
       if (editingLineId === null)
         await createFactureLine(activeFactureId, body as CreateFactureLineBody);
-      else
-        await updateFactureLine(
+      else {
+        const updatedLine = await updateFactureLine(
           activeFactureId,
           editingLineId,
           body as UpdateFactureLineBody,
         );
+        setLines((current) =>
+          current.map((line) =>
+            line.id === updatedLine.id
+              ? { ...updatedLine, facture: line.facture }
+              : line,
+          ),
+        );
+      }
       cancelEditing();
       await loadLines();
       await loadFacturesAndActes();
@@ -923,7 +912,7 @@ export default function T6Page() {
         next.delete(line.id);
         return next;
       });
-      notify("Ligne T6 supprimée avec succès.");
+      notify("Ligne de frais supprimée avec succès.");
       if (editingLineId === line.id) cancelEditing();
       await loadLines();
       await loadFacturesAndActes();
@@ -1013,7 +1002,7 @@ export default function T6Page() {
       }
       if (idsSupprimes.size > 0) {
         notify(
-          `${idsSupprimes.size} ligne(s) T6 supprimée(s) avec succès.`,
+          `${idsSupprimes.size} ligne(s) de frais supprimée(s) avec succès.`,
         );
         await loadLines(selectedFacture.id);
         await loadFacturesAndActes();
@@ -1171,18 +1160,21 @@ export default function T6Page() {
     {
       key: "libelle",
       label: "Acte / prestation",
-      className: "min-w-[220px] max-w-[280px]",
+      className: "h-16 min-w-[220px] max-w-[280px] align-middle",
       wrap: true,
-      render: (line) => (
-        <div>
-          <div>{line.libelle}</div>
-          {line.consommation?.posologie && (
-            <div className="mt-1 text-xs text-slate-500">
-              Posologie : {line.consommation.posologie}
-            </div>
-          )}
-        </div>
-      ),
+      render: (line) => {
+        const detail = line.consommation?.posologie
+          ? `${line.libelle} — Posologie : ${line.consommation.posologie}`
+          : line.libelle;
+        return (
+          <div
+            className="line-clamp-2 min-h-10 max-h-10 overflow-hidden leading-5"
+            title={detail}
+          >
+            {line.libelle}
+          </div>
+        );
+      },
     },
     {
       key: "categorieAgent",
@@ -1360,9 +1352,6 @@ export default function T6Page() {
               <label className="label" htmlFor="ref-sociale-search">
                 Référence sociale de la facture globale
               </label>
-              <p className="mt-1 text-xs text-slate-500">
-                Cliquez dans le champ pour coller depuis le presse-papiers.
-              </p>
               <div className="relative mt-1">
                 <input
                   id="ref-sociale-search"
@@ -1370,10 +1359,8 @@ export default function T6Page() {
                   placeholder="Ex. F26/002"
                   value={refSocialeQuery}
                   onChange={(event) => {
-                    setClipboardError(null);
                     searchFacture(event.target.value);
                   }}
-                  onClick={() => void pasteRefSocialeFromClipboard()}
                   autoComplete="off"
                 />
                 {refSocialeQuery && (
@@ -1414,11 +1401,6 @@ export default function T6Page() {
                     Aucune facture trouvée pour cette référence sociale.
                   </p>
                 )}
-              {clipboardError && (
-                <p className="mt-2 text-xs text-red-700" role="alert">
-                  {clipboardError}
-                </p>
-              )}
             </div>
             {selectedFacture ? (
               <div className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
@@ -1896,7 +1878,6 @@ export default function T6Page() {
                               medicamentSource: "",
                               medicamentSubstanceActive: "",
                               posologieMedicament: "",
-                              libelle: nom,
                             }));
                             setMedicamentSuggestions([]);
                             setMedicamentSearchError(null);

@@ -14,6 +14,7 @@ import type {
 const ROUTES = {
   list: "/factures",
   detail: "/factures/{id}",
+  movements: "/factures/{id}/mouvements",
   transitions: "/factures/{id}/transitions",
   lines: "/factures/{id}/lignes",
   controleTotaux: "/factures/{id}/controle-totaux",
@@ -110,6 +111,12 @@ export type FactureTransitionsResponse = ResponseOf<
   typeof ROUTES.transitions,
   "get"
 >;
+export type FactureMouvementsResponse = ResponseOf<
+  FacturePaths,
+  typeof ROUTES.movements,
+  "get"
+>;
+export type FactureMouvement = FactureMouvementsResponse[number];
 
 export const getFactures = (
   query?: FactureListQuery,
@@ -124,6 +131,13 @@ export const getFactureTransitions = (
 ): Promise<FactureTransitionsResponse> =>
   apiService.get<FactureTransitionsResponse>(
     fillPath(ROUTES.transitions, { id }),
+  );
+
+export const getFactureMouvements = (
+  id: number,
+): Promise<FactureMouvementsResponse> =>
+  apiService.get<FactureMouvementsResponse>(
+    fillPath(ROUTES.movements, { id }),
   );
 
 export const createFacture = (

@@ -9,54 +9,13 @@ import { Link } from "react-router-dom";
 import { ROUTES } from "../../../../constants/routes";
 import { fillPath } from "../../../../services/api-contract";
 import { TypeContrainte, type DropdownOption } from "../../types/dropDown";
-
-type PopoverPosition = {
-  top: number;
-  left: number;
-  width: number;
-  maxHeight: number;
-};
+import {
+  calculatePopoverPosition,
+  type PopoverPosition,
+} from "./popoverPosition";
 
 const POPOVER_WIDTH = 320;
 const POPOVER_MAX_HEIGHT = 320;
-const VIEWPORT_MARGIN = 12;
-
-function calculatePopoverPosition(
-  anchor: DOMRect,
-  panelHeight: number,
-): PopoverPosition {
-  const width = Math.min(POPOVER_WIDTH, window.innerWidth - VIEWPORT_MARGIN * 2);
-  const left = Math.max(
-    VIEWPORT_MARGIN,
-    Math.min(
-      anchor.left + (anchor.width - width) / 2,
-      window.innerWidth - width - VIEWPORT_MARGIN,
-    ),
-  );
-  const spaceBelow =
-    window.innerHeight - anchor.bottom - VIEWPORT_MARGIN * 2;
-  const spaceAbove = anchor.top - VIEWPORT_MARGIN * 2;
-  const opensAbove =
-    spaceBelow < Math.min(panelHeight, POPOVER_MAX_HEIGHT) &&
-    spaceAbove > spaceBelow;
-  const availableSpace = Math.max(
-    80,
-    opensAbove ? spaceAbove : spaceBelow,
-  );
-  const maxHeight = Math.min(POPOVER_MAX_HEIGHT, availableSpace);
-  const visibleHeight = Math.min(panelHeight, maxHeight);
-  const top = opensAbove
-    ? Math.max(
-        VIEWPORT_MARGIN,
-        anchor.top - visibleHeight - VIEWPORT_MARGIN / 2,
-      )
-    : Math.min(
-        anchor.bottom + VIEWPORT_MARGIN / 2,
-        window.innerHeight - visibleHeight - VIEWPORT_MARGIN,
-      );
-
-  return { top, left, width, maxHeight };
-}
 
 const ROUTE_BY_CONSTRAINT: Record<TypeContrainte, string> = {
   [TypeContrainte.PAR_AN]: ROUTES.T5ParAn,
@@ -91,6 +50,11 @@ export default function DropDownCell({
       label: "Actes",
       options: options.filter((option) => option.type === "acte"),
     },
+    {
+      type: "consommation" as const,
+      label: "Consommations particulières",
+      options: options.filter((option) => option.type === "consommation"),
+    },
   ];
 
   function cancelScheduledClose() {
@@ -108,6 +72,8 @@ export default function DropDownCell({
         triggerRef.current.getBoundingClientRect(),
         panelRef.current?.getBoundingClientRect().height ??
           POPOVER_MAX_HEIGHT,
+        POPOVER_WIDTH,
+        POPOVER_MAX_HEIGHT,
       ),
     );
     setOpen(true);
@@ -135,6 +101,8 @@ export default function DropDownCell({
           trigger.getBoundingClientRect(),
           panelRef.current?.getBoundingClientRect().height ??
             POPOVER_MAX_HEIGHT,
+          POPOVER_WIDTH,
+          POPOVER_MAX_HEIGHT,
         ),
       );
     };
@@ -198,7 +166,7 @@ export default function DropDownCell({
               maxHeight: position.maxHeight,
             }}
             role="region"
-            aria-label="Suivis du plafond disponibles"
+            aria-label="Suivis disponibles"
             onMouseEnter={cancelScheduledClose}
             onMouseLeave={scheduleClose}
             onClick={(event) => event.stopPropagation()}
@@ -232,13 +200,16 @@ export default function DropDownCell({
                     </h3>
                     <ul className="space-y-1">
                       {group.options.map((option) => {
-                        const route =
-                          ROUTE_BY_CONSTRAINT[option.typeContrainte];
-                        const path = fillPath(route, {
-                          id: option.id,
-                          label: option.label,
-                          refSocial,
-                        });
+                        const path = option.type === "consommation"
+                          ? "/suivi-consommations"
+                          : fillPath(ROUTE_BY_CONSTRAINT[option.typeContrainte!], {
+                              id: option.id,
+                              label: option.label,
+                              refSocial,
+                            });
+                        const search = option.type === "consommation"
+                          ? `?type=${option.consommationType}&refSocial=${encodeURIComponent(refSocial)}`
+                          : `?type=${option.type}`;
 
                         return (
                           <li key={`${option.type}-${option.id}`}>
@@ -246,7 +217,7 @@ export default function DropDownCell({
                               className="group flex min-w-0 items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-sm text-slate-700 transition hover:border-red-100 hover:bg-red-50/60 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-100"
                               to={{
                                 pathname: path,
-                                search: `?type=${option.type}`,
+                                search,
                               }}
                               target="_blank"
                               rel="noopener noreferrer"

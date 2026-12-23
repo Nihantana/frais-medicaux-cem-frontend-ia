@@ -15,6 +15,7 @@ export interface EffectivePermission {
   libelle: string;
   autorisee: boolean;
   personnalisee: boolean;
+  expireLe?: string | null;
 }
 
 export interface ManagedRole {
