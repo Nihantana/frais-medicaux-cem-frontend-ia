@@ -19,7 +19,13 @@ import {
   X,
 } from "lucide-react";
 import { DataTable, type Column } from "../components/ui/DataTable";
-import { ErrorBlock, LoadingState, Modal, PageHeader } from "../components/ui";
+import {
+  ErrorBlock,
+  LoadingState,
+  Modal,
+  PageHeader,
+  ToastViewport,
+} from "../components/ui";
 import { useAuth } from "../features/auth";
 import { listActes } from "../services/acte-api";
 import {
@@ -804,11 +810,22 @@ export default function T6Page() {
     setError(null);
     setClotureError(null);
     try {
-      await cloturerFacture(
+      const resultat = await cloturerFacture(
         selectedFacture.id,
         clotureMois,
         new Date().toISOString().slice(0, 10),
       );
+      const envoi = resultat.envoiEmails;
+      if (envoi.statut === "AUCUN_AGENT") {
+        notify("Facture clôturée. Aucun agent concerné par ses lignes.");
+      } else if (envoi.statut === "ENVOYE") {
+        notify(`${envoi.envoyes} état(s) PDF envoyé(s) aux agents concernés.`);
+      } else {
+        notify(
+          `Facture clôturée, mais l’envoi des états est incomplet : ${envoi.envoyes} envoyé(s), ${envoi.sansAdresse} sans adresse e-mail, ${envoi.echecs.length} échec(s).`,
+          "error",
+        );
+      }
       setClotureConfirmationOpen(false);
       await loadFacturesAndActes();
       await loadLines(selectedFacture.id);
@@ -2227,6 +2244,7 @@ export default function T6Page() {
           </Modal>
         </>
       )}
+      <ToastViewport />
     </div>
   );
 }

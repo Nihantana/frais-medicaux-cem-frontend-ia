@@ -5,41 +5,41 @@
  */
 
 import type {
-	AgentCreateMultipartDto,
-	AgentUpdateDto,
+  AgentCreateMultipartDto,
+  AgentUpdateDto,
 } from "../api/domains/agent";
 import type { UpdateObservationBeneficiaryDto } from "../api/domains/beneficiaire";
 import type {
-	AgentFamilyCreateMultipartDto,
-	UpdatePartialFamilleAgentDto,
+  AgentFamilyCreateMultipartDto,
+  UpdatePartialFamilleAgentDto,
 } from "../api/domains/famille-agent";
 import type {
-	CreateLieuDto,
-	LocationResponseDto,
-	UpdateLieuDto,
+  CreateLieuDto,
+  LocationResponseDto,
+  UpdateLieuDto,
 } from "../api/domains/lieu";
 import type {
-	CreateProviderDto,
-	ProviderResponseDto,
-	UpdateProviderDto,
+  CreateProviderDto,
+  ProviderResponseDto,
+  UpdateProviderDto,
 } from "../api/domains/prestataire";
 import type {
-	CreateAgentCategoryDto,
-	UpdateAgentCategoryDto,
+  CreateAgentCategoryDto,
+  UpdateAgentCategoryDto,
 } from "../api/domains/categorie-agent";
 import type {
-	CreateProviderCategoryDto,
-	ProviderCategoryResponseDto,
-	UpdateProviderCategoryDto,
+  CreateProviderCategoryDto,
+  ProviderCategoryResponseDto,
+  UpdateProviderCategoryDto,
 } from "../api/domains/categorie-prestataire";
 import type {
-	CreateAgenceDto,
-	CreateDirectionDto,
-	CreateServiceDto,
-	UpdateAgenceDto,
-	UpdateDirectionDto,
-	UpdateServiceCodeDirectionDto,
-	UpdateServiceNomDto,
+  CreateAgenceDto,
+  CreateDirectionDto,
+  CreateServiceDto,
+  UpdateAgenceDto,
+  UpdateDirectionDto,
+  UpdateServiceCodeDirectionDto,
+  UpdateServiceNomDto,
 } from "../api/domains/structure-organisationnelle";
 import type { PrestatairePaths } from "../api/domains/prestataire";
 
@@ -49,15 +49,16 @@ export const SEXES = ["MASCULIN", "FEMININ"] as const;
 export type Sexe = AgentCreateMultipartDto["sexe"];
 
 export const STATUTS_PEC = [
-	"AGENT",
-	"CHEF_SERVICE",
-	"CHEF_AGENCE",
-	"DIRECTEUR",
+  "AGENT",
+  "CHEF_SERVICE",
+  "CHEF_AGENCE",
+  "DIRECTEUR",
 ] as const;
 export type StatutPEC = AgentCreateMultipartDto["statutPEC"];
 
 export const AFFECTATIONS = ["RETRAITE", "AGENCE", "DIRECTION"] as const;
-export type BackOfficeFrontOffice = AgentCreateMultipartDto["backOfficeFrontOffice"];
+export type BackOfficeFrontOffice =
+  AgentCreateMultipartDto["backOfficeFrontOffice"];
 
 export const PROVIDER_STATUSES = ["PRIVE", "PUBLIC"] as const;
 export type ProviderStatus = CreateProviderDto["statut"];
@@ -74,121 +75,121 @@ export type CodeFamille = (typeof CODES_FAMILLE)[number];
  * `AGENCE` agents and a direction code for `DIRECTION` agents.
  */
 export interface AgentItem {
-	matricule: string;
-	nom: string;
-	prenom: string;
-	dateNaissance: string;
-	sexe: Sexe;
-	statutPEC: StatutPEC;
-	backOfficeFrontOffice: BackOfficeFrontOffice;
-	dateEntree: string;
-	observationMatricule: string | null;
-	fonction: string | null;
-	categorieID: string | null;
-	structureID: string | null;
-	codeService: string | null;
-	carteProfessionnellePath: string | null;
-	createdAt: string;
-	updatedAt: string;
+  matricule: string;
+  nom: string;
+  prenom: string;
+  email: string | null;
+  dateNaissance: string;
+  sexe: Sexe;
+  statutPEC: StatutPEC;
+  backOfficeFrontOffice: BackOfficeFrontOffice;
+  dateEntree: string;
+  observationMatricule: string | null;
+  fonction: string | null;
+  categorieID: string | null;
+  structureID: string | null;
+  codeService: string | null;
+  carteProfessionnellePath: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** Body of `POST /agents` (multipart, `image` is required). */
 export type CreateAgentInput = Omit<
-	AgentCreateMultipartDto,
-	"image" | "matricule"
+  AgentCreateMultipartDto,
+  "image" | "matricule"
 > & {
-	matricule: string;
-	codeDirection?: string | null;
-	codeAgence?: string | null;
+  matricule: string;
+  email?: string | null;
+  codeDirection?: string | null;
+  codeAgence?: string | null;
 };
 
 /**
  * Body of `PATCH /agents/:matricule`.
  * `matricule` and `image` are not updatable. `null`/missing values are ignored
- * by the backend, so a field can never be cleared through this route.
+ * except that `email: null` clears the agent's email address.
  */
 export type UpdateAgentInput = AgentUpdateDto & {
-	codeDirection?: string | null;
-	codeAgence?: string | null;
+  email?: string | null;
+  codeDirection?: string | null;
+  codeAgence?: string | null;
 };
 
-/**
- * Runtime's nested `filter` query shape for `GET /agents/search`.
- * Kept local because the current Swagger schema describes the query flatly.
- */
+/** Flat query parameters accepted by `GET /agents/search`. */
 export interface AgentStructureFilter {
-	backOfficeFrontOffice?: BackOfficeFrontOffice;
-	codeAgence?: string;
-	codeDirection?: string;
-	codeService?: string;
+  backOfficeFrontOffice?: BackOfficeFrontOffice;
+  codeAgence?: string;
+  codeDirection?: string;
+  codeService?: string;
 }
 
 // --- Agent family -----------------------------------------------------------
 
 export interface FamilyMember {
-	id: number;
-	nom: string;
-	prenom: string;
-	dateNaissance: string;
-	sexe: Sexe;
-	numConjoint: number | null;
-	numEnfant: number | null;
-	/** Spelled without the second `e`, unlike `carteSocialePath` elsewhere. */
-	carteSocialPath: string | null;
-	agentMatricule: string;
+  id: number;
+  nom: string;
+  prenom: string;
+  dateNaissance: string;
+  sexe: Sexe;
+  numConjoint: number | null;
+  numEnfant: number | null;
+  /** Spelled without the second `e`, unlike `carteSocialePath` elsewhere. */
+  carteSocialPath: string | null;
+  agentMatricule: string;
 }
 
 /** Body of `POST /agent-families/spouses|children` (multipart, `image` required). */
 export type CreateFamilyMemberInput = Omit<
-	AgentFamilyCreateMultipartDto,
-	"image" | "agentMatricule"
+  AgentFamilyCreateMultipartDto,
+  "image" | "agentMatricule"
 > & { agentMatricule: string };
 
 /** Body of `PATCH /agent-families/<kind>/:id`. */
 export type UpdateFamilyMemberInput = UpdatePartialFamilleAgentDto;
 
 export type UpdateBeneficiaryObservationInput =
-	UpdateObservationBeneficiaryDto["observationIDP"];
+  UpdateObservationBeneficiaryDto["observationIDP"];
 
 export type FamilyKind = "conjoint" | "enfant";
 
 // --- Beneficiaries ----------------------------------------------------------
 
 export interface Beneficiary {
-	nom: string;
-	prenom: string;
-	dateNaissance: string;
-	sexe: Sexe;
-	idp: string;
-	observationIDP: string | null;
-	/** Always the agent's matricule, including for a spouse or a child. */
-	matricule: string;
-	agentType: "AGENT_ACTIF" | "AGENT_RETRAITE";
-	codeFamille: CodeFamille;
-	/** Set for a spouse/child only. */
-	carteSocialePath: string | null;
-	/** Set for the agent only. */
-	carteProfessionnellePath: string | null;
+  nom: string;
+  prenom: string;
+  dateNaissance: string;
+  sexe: Sexe;
+  idp: string;
+  observationIDP: string | null;
+  /** Always the agent's matricule, including for a spouse or a child. */
+  matricule: string;
+  agentType: "AGENT_ACTIF" | "AGENT_RETRAITE";
+  codeFamille: CodeFamille;
+  /** Set for a spouse/child only. */
+  carteSocialePath: string | null;
+  /** Set for the agent only. */
+  carteProfessionnellePath: string | null;
 }
 
 // --- Organisational structure ----------------------------------------------
 
 export interface Agence {
-	codeAgence: string;
-	nomAgence: string;
+  codeAgence: string;
+  nomAgence: string;
 }
 
 export interface Service {
-	codeService: string;
-	nom: string;
-	codeDirection: string;
+  codeService: string;
+  nom: string;
+  codeDirection: string;
 }
 
 export interface Direction {
-	codeDirection: string;
-	/** Responses use `nom`, while create/update bodies send `nomDirection`. */
-	nom: string;
-	services: Service[];
+  codeDirection: string;
+  /** Responses use `nom`, while create/update bodies send `nomDirection`. */
+  nom: string;
+  services: Service[];
 }
 
 // --- Referentials -----------------------------------------------------------
@@ -198,8 +199,8 @@ export type Lieu = LocationResponseDto;
 export type ProviderCategory = ProviderCategoryResponseDto;
 
 export interface AgentCategory {
-	id: number;
-	codeCategory: string;
+  id: number;
+  codeCategory: string;
 }
 
 // --- Providers --------------------------------------------------------------
@@ -212,7 +213,9 @@ export type UpdateProviderInput = UpdateProviderDto;
 
 /** Query of `GET /providers/search`. */
 export type ProviderFilter = NonNullable<
-	NonNullable<PrestatairePaths["/providers/search"]["get"]>["parameters"]["query"]
+  NonNullable<
+    PrestatairePaths["/providers/search"]["get"]
+  >["parameters"]["query"]
 >;
 
 export type CreateLieuInput = CreateLieuDto;

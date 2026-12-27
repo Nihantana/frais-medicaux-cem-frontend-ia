@@ -16,8 +16,7 @@ import {
 	getAgentCard,
 	listAgents,
 	listAgentsFiltered,
-	searchAgentsByFirstName,
-	searchAgentsByLastName,
+	searchAgentsByName,
 	requestAgentDeletion,
 	updateAgentCard,
 	updateAgentInformation,
@@ -38,7 +37,50 @@ import { formatDate, labelSexe, labelStatutPEC, orDash } from "../utils/format";
 type AgentRow = AgentItem & { id: string };
 
 type FilterMode = "all" | "active" | "retired" | "agence" | "direction";
-type SearchMode = "last" | "first";
+type AgentSort =
+	| "name-asc"
+	| "name-desc"
+	| "first-name-asc"
+	| "matricule-asc"
+	| "matricule-desc"
+	| "entry-date-desc";
+
+const agentSortCollator = new Intl.Collator("fr", {
+	numeric: true,
+	sensitivity: "base",
+});
+
+function compareAgentText(left: string, right: string): number {
+	return agentSortCollator.compare(left, right);
+}
+
+function sortAgents(rows: AgentRow[], sortBy: AgentSort): AgentRow[] {
+	return [...rows].sort((left, right) => {
+		const byLastName = compareAgentText(left.nom, right.nom);
+		const byFirstName = compareAgentText(left.prenom, right.prenom);
+		const byMatricule = compareAgentText(left.matricule, right.matricule);
+
+		switch (sortBy) {
+			case "name-desc":
+				return -byLastName || -byFirstName || byMatricule;
+			case "first-name-asc":
+				return byFirstName || byLastName || byMatricule;
+			case "matricule-asc":
+				return byMatricule || byLastName || byFirstName;
+			case "matricule-desc":
+				return -byMatricule || byLastName || byFirstName;
+			case "entry-date-desc":
+				return (
+					right.dateEntree.localeCompare(left.dateEntree) ||
+					byLastName ||
+					byFirstName ||
+					byMatricule
+				);
+			default:
+				return byLastName || byFirstName || byMatricule;
+		}
+	});
+}
 
 function nextMatriculeSuggestion(agentList: AgentItem[]): string | null {
 	const matricules = agentList
@@ -64,8 +106,8 @@ export default function AgentPage() {
 	const [codeAgence, setCodeAgence] = useState("");
 	const [codeDirection, setCodeDirection] = useState("");
 	const [codeService, setCodeService] = useState("");
+	const [sortBy, setSortBy] = useState<AgentSort>("name-asc");
 
-	const [searchMode, setSearchMode] = useState<SearchMode>("last");
 	const [searchDraft, setSearchDraft] = useState("");
 	const [appliedSearch, setAppliedSearch] = useState("");
 
@@ -126,10 +168,7 @@ export default function AgentPage() {
 				let rows: AgentItem[];
 
 				if (appliedSearch) {
-					rows =
-						searchMode === "last"
-							? await searchAgentsByLastName(appliedSearch)
-							: await searchAgentsByFirstName(appliedSearch);
+					rows = await searchAgentsByName(appliedSearch);
 				} else if (
 					(mode === "agence" && !codeAgence) ||
 					(mode === "direction" && !codeDirection)
@@ -165,7 +204,7 @@ export default function AgentPage() {
 				if (!isStale()) setLoading(false);
 			}
 		},
-		[appliedSearch, searchMode, mode, codeAgence, codeDirection, codeService],
+		[appliedSearch, mode, codeAgence, codeDirection, codeService],
 	);
 
 	/** Manual refresh: re-displays the spinner before loading again. */
@@ -216,6 +255,7 @@ export default function AgentPage() {
 			actifs: agents.length - retraites,
 		};
 	}, [agents]);
+	const sortedAgents = useMemo(() => sortAgents(agents, sortBy), [agents, sortBy]);
 
 	const agenceOptions = referentials.agences.map((agence) => ({
 		value: agence.codeAgence,
@@ -504,22 +544,11 @@ export default function AgentPage() {
 						setAppliedSearch(next);
 					}}
 				>
-					<div className="grid gap-3 sm:grid-cols-[140px_minmax(0,1fr)]">
-						<select
-							className="field"
-							value={searchMode}
-							onChange={(event) => {
-								setLoading(true);
-								setSearchMode(event.target.value as SearchMode);
-							}}
-						>
-							<option value="last">Nom</option>
-							<option value="first">Prénom</option>
-						</select>
+					<div>
 						<input
 							className="field"
 							value={searchDraft}
-							placeholder="Rechercher un agent par nom ou prénom…"
+							placeholder="Rechercher un agent par nom et/ou prénom…"
 							onChange={(event) => setSearchDraft(event.target.value)}
 						/>
 					</div>
@@ -543,7 +572,7 @@ export default function AgentPage() {
 					</div>
 				</form>
 
-				<div className="grid gap-3 sm:grid-cols-3">
+				<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 					<div>
 						<label className="label">Filtre</label>
 						<select
@@ -562,6 +591,21 @@ export default function AgentPage() {
 							<option value="retired">Agents retraités</option>
 							<option value="agence">Par agence</option>
 							<option value="direction">Par direction / service</option>
+						</select>
+					</div>
+					<div>
+						<label className="label">Trier par</label>
+						<select
+							className="field"
+							value={sortBy}
+							onChange={(event) => setSortBy(event.target.value as AgentSort)}
+						>
+							<option value="name-asc">Nom, prénom (A → Z)</option>
+							<option value="name-desc">Nom, prénom (Z → A)</option>
+							<option value="first-name-asc">Prénom (A → Z)</option>
+							<option value="matricule-asc">Matricule (croissant)</option>
+							<option value="matricule-desc">Matricule (décroissant)</option>
+							<option value="entry-date-desc">Date d’entrée (récente)</option>
 						</select>
 					</div>
 					{mode === "agence" && (
@@ -646,7 +690,8 @@ export default function AgentPage() {
 
 				{!loading && !error && (
 					<DataTable
-						rows={agents}
+						key={sortBy}
+						rows={sortedAgents}
 						columns={columns}
 						empty={
 							mode === "agence" && !codeAgence

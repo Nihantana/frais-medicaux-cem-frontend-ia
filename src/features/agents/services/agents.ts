@@ -12,13 +12,7 @@ export function listAgents(): Promise<AgentItem[]> {
 	return apiService.get<AgentItem[]>(apiRoutes.agents);
 }
 
-/**
- * `GET /agents/search?filter=...`.
- *
- * The backend destructures `query.filter` without a guard, so calling it
- * without a filter throws. When no criterion is provided we therefore fall back
- * to the plain listing instead of producing a 500.
- */
+/** `GET /agents/search` — sends the filter criteria as flat query parameters. */
 export function listAgentsFiltered(
 	filter: AgentStructureFilter,
 ): Promise<AgentItem[]> {
@@ -29,7 +23,7 @@ export function listAgentsFiltered(
 		return listAgents();
 	}
 	return apiService.get<AgentItem[]>(apiRoutes.agentsFiltered, {
-		params: { filter },
+		params: filter,
 	});
 }
 
@@ -43,6 +37,13 @@ export function searchAgentsByLastName(value: string): Promise<AgentItem[]> {
 /** `GET /agents/search/first-name?value=` — case-insensitive "contains" match. */
 export function searchAgentsByFirstName(value: string): Promise<AgentItem[]> {
 	return apiService.get<AgentItem[]>(apiRoutes.agentSearchFirstName, {
+		params: { value },
+	});
+}
+
+/** `GET /agents/search/name?value=` — searches name and first name. */
+export function searchAgentsByName(value: string): Promise<AgentItem[]> {
+	return apiService.get<AgentItem[]>(apiRoutes.agentSearchName, {
 		params: { value },
 	});
 }

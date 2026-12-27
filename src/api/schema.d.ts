@@ -2039,6 +2039,7 @@ export interface components {
             dateNaissance: string;
             /** @enum {string} */
             sexe: "MASCULIN" | "FEMININ";
+            email?: string | null;
             /** @enum {string} */
             backOfficeFrontOffice: "AGENCE" | "DIRECTION" | "RETRAITE";
             observationMatricule?: string | null;
@@ -2058,6 +2059,7 @@ export interface components {
             dateNaissance?: string;
             /** @enum {string} */
             sexe?: "MASCULIN" | "FEMININ";
+            email?: string | null;
             /** @enum {string} */
             backOfficeFrontOffice?: "AGENCE" | "DIRECTION" | "RETRAITE";
             observationMatricule?: string | null;
@@ -2084,6 +2086,7 @@ export interface components {
             sexe: "MASCULIN" | "FEMININ";
             /** @enum {string} */
             backOfficeFrontOffice: "RETRAITE" | "AGENCE" | "DIRECTION";
+            email?: string | null;
             observationMatricule?: string | null;
             carteProfessionnellePath: string;
             /** Format: date-time */
@@ -2096,6 +2099,7 @@ export interface components {
         AgentDetailResponseDto: {
             id: number;
             matricule: number;
+            email: string | null;
             fonction?: string | null;
             /** @enum {string} */
             statutPEC: "AGENT" | "DIRECTEUR" | "CHEF_SERVICE" | "CHEF_AGENCE";
@@ -3151,6 +3155,16 @@ export interface components {
              */
             dateCloture: string;
             factures: components["schemas"]["FactureClotureeResponseDto"][];
+            envoiEmails: {
+                statut: "ENVOYE" | "PARTIEL" | "ECHEC" | "AUCUN_AGENT" | "AUCUNE_ADRESSE";
+                nombreAgents: number;
+                envoyes: number;
+                sansAdresse: number;
+                echecs: {
+                    matricule: number;
+                    raison: string;
+                }[];
+            };
         };
         PaieMoisResponseDto: {
             /** @example 2026-03 */

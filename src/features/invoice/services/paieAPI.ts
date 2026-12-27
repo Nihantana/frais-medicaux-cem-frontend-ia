@@ -1,4 +1,8 @@
 import { apiService } from '../../../services/api';
+import type { components } from '../../../api/schema';
+
+export type ClotureFactureResult =
+  components['schemas']['CloturePaieResponseDto'];
 
 export type PaieMois = {
   moisPaie: string;
@@ -47,5 +51,12 @@ export const getPaieEtat = (mois: string): Promise<PaieEtat> => apiService.get(`
 export const getPaieEtatIndividuel = (mois: string, im: number): Promise<PaieEtatIndividuel> =>
   apiService.get(`/paies/${mois}/agents/${im}`);
 
-export const cloturerFacture = (id: number, moisAffectation: string, dateCloture: string) =>
-  apiService.post(`/factures/${id}/cloture`, { moisAffectation, dateCloture });
+export const cloturerFacture = (
+  id: number,
+  moisAffectation: string,
+  dateCloture: string,
+): Promise<ClotureFactureResult> =>
+  apiService.post<ClotureFactureResult>(`/factures/${id}/cloture`, {
+    moisAffectation,
+    dateCloture,
+  });

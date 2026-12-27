@@ -6,7 +6,7 @@ import {
 	Search,
 	Trash2,
 } from "lucide-react";
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 import {
 	BeneficiaryEditForm,
 	BeneficiaryObservationForm,
@@ -55,6 +55,26 @@ import {
 type BeneficiaryRow = Beneficiary & { id: string };
 
 type SearchMode = "matricule" | "idp" | "nom";
+type FamilyFilter = "all" | Beneficiary["codeFamille"];
+type SexFilter = "all" | Beneficiary["sexe"];
+type AgentStatusFilter = "all" | Beneficiary["agentType"];
+type BeneficiarySort =
+	| "name-asc"
+	| "name-desc"
+	| "idp-asc"
+	| "matricule-asc"
+	| "matricule-desc"
+	| "birth-date-asc";
+
+type BeneficiaryCache = {
+	beneficiaries: Beneficiary[];
+	failedMatricules: string[];
+};
+
+const beneficiarySortCollator = new Intl.Collator("fr", {
+	numeric: true,
+	sensitivity: "base",
+});
 
 const FAMILLE_TONES: Record<string, "blue" | "green" | "amber"> = {
 	AGENT: "blue",
@@ -70,6 +90,52 @@ function normaliserRecherche(value: string): string {
 		.trim();
 }
 
+function correspondAuNom(beneficiary: Beneficiary, query: string): boolean {
+	const terms = normaliserRecherche(query).split(/\s+/).filter(Boolean);
+	const fullName = normaliserRecherche(
+		`${beneficiary.nom} ${beneficiary.prenom}`,
+	);
+	return terms.every((term) => fullName.includes(term));
+}
+
+function sortBeneficiaries(
+	rows: BeneficiaryRow[],
+	sortBy: BeneficiarySort,
+): BeneficiaryRow[] {
+	return [...rows].sort((left, right) => {
+		const byName = beneficiarySortCollator.compare(left.nom, right.nom);
+		const byFirstName = beneficiarySortCollator.compare(
+			left.prenom,
+			right.prenom,
+		);
+		const byIdp = beneficiarySortCollator.compare(left.idp, right.idp);
+		const byMatricule = beneficiarySortCollator.compare(
+			left.matricule,
+			right.matricule,
+		);
+
+		switch (sortBy) {
+			case "name-desc":
+				return -byName || -byFirstName || byIdp;
+			case "idp-asc":
+				return byIdp || byName || byFirstName;
+			case "matricule-asc":
+				return byMatricule || byName || byFirstName || byIdp;
+			case "matricule-desc":
+				return -byMatricule || byName || byFirstName || byIdp;
+			case "birth-date-asc":
+				return (
+					left.dateNaissance.localeCompare(right.dateNaissance) ||
+					byName ||
+					byFirstName ||
+					byIdp
+				);
+			default:
+				return byName || byFirstName || byIdp;
+		}
+	});
+}
+
 export default function BeneficiairePage() {
 	const { hasPermission } = useAuth();
 	const canWriteBeneficiaries = hasPermission("beneficiaries.write");
@@ -78,14 +144,21 @@ export default function BeneficiairePage() {
 	const [agents, setAgents] = useState<AgentItem[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
+	const [failedMatricules, setFailedMatricules] = useState<string[]>([]);
 	const [progress, setProgress] = useState<{
 		loaded: number;
 		total: number;
 	} | null>(null);
+	const beneficiaryCache = useRef<BeneficiaryCache | null>(null);
 
 	const [searchMode, setSearchMode] = useState<SearchMode>("matricule");
 	const [searchDraft, setSearchDraft] = useState("");
 	const [appliedSearch, setAppliedSearch] = useState("");
+	const [familyFilter, setFamilyFilter] = useState<FamilyFilter>("all");
+	const [sexFilter, setSexFilter] = useState<SexFilter>("all");
+	const [agentStatusFilter, setAgentStatusFilter] =
+		useState<AgentStatusFilter>("all");
+	const [sortBy, setSortBy] = useState<BeneficiarySort>("name-asc");
 
 	const [createOpen, setCreateOpen] = useState(false);
 	const [editTarget, setEditTarget] = useState<BeneficiaryRow | null>(null);
@@ -95,14 +168,22 @@ export default function BeneficiairePage() {
 
 	/**
 	 * Loads the beneficiaries of the current view.
-	 * No state is written before the first `await`, which keeps the effect
-	 * below free of synchronous renders. Every write is guarded by `isStale()`,
-	 * so a slow aggregation cannot overwrite a newer search.
+	 * Network results are applied only after awaiting them and checking
+	 * `isStale()`, so a slow aggregation cannot overwrite a newer search.
 	 */
 	const fetchBeneficiaries = useCallback(
 		async (isStale: () => boolean) => {
 			try {
 				if (appliedSearch && searchMode !== "nom") {
+					if (
+						searchMode === "matricule" &&
+						!/^\d+$/.test(appliedSearch)
+					) {
+						setRows([]);
+						setFailedMatricules([]);
+						setError("Le matricule agent doit être numérique.");
+						return;
+					}
 					if (searchMode === "idp") {
 						const found = await getBeneficiaryByIdp(appliedSearch);
 						if (isStale()) return;
@@ -112,31 +193,36 @@ export default function BeneficiairePage() {
 						if (isStale()) return;
 						setRows(found.map((item) => ({ ...item, id: item.idp })));
 					}
+					setFailedMatricules([]);
 					setError(null);
 					return;
 				}
 
-				// No "list all beneficiaries" route exists: aggregate from agents.
-				const agentList = await listAgents();
-				if (isStale()) return;
-				setAgents(agentList);
-				setProgress({ loaded: 0, total: agentList.length });
-				const { beneficiaries } = await listAllBeneficiaries(
-					agentList.map((agent) => agent.matricule),
-					{
-						onProgress: (loaded, total) => {
-							if (!isStale()) setProgress({ loaded, total });
+				let cached = beneficiaryCache.current;
+				if (!cached) {
+					// No "list all beneficiaries" route exists: aggregate from agents.
+					const agentList = await listAgents();
+					if (isStale()) return;
+					setAgents(agentList);
+					setProgress({ loaded: 0, total: agentList.length });
+					const result = await listAllBeneficiaries(
+						agentList.map((agent) => agent.matricule),
+						{
+							onProgress: (loaded, total) => {
+								if (!isStale()) setProgress({ loaded, total });
+							},
 						},
-					},
-				);
-				if (isStale()) return;
+					);
+					if (isStale()) return;
+					cached = result;
+					beneficiaryCache.current = cached;
+				}
+				setFailedMatricules(cached.failedMatricules);
 				const filteredBeneficiaries = appliedSearch
-					? beneficiaries.filter((item) =>
-						normaliserRecherche(`${item.nom} ${item.prenom}`).includes(
-							normaliserRecherche(appliedSearch),
-						),
-					)
-					: beneficiaries;
+					? cached.beneficiaries.filter((item) =>
+							correspondAuNom(item, appliedSearch),
+						)
+					: cached.beneficiaries;
 				setRows(filteredBeneficiaries.map((item) => ({ ...item, id: item.idp })));
 				setError(null);
 			} catch (caught) {
@@ -155,12 +241,17 @@ export default function BeneficiairePage() {
 		[appliedSearch, searchMode],
 	);
 
-	/** Manual refresh: re-displays the spinner before loading again. */
-	const refresh = useCallback(async () => {
+	const reloadBeneficiaries = useCallback(async () => {
+		beneficiaryCache.current = null;
 		setLoading(true);
 		setError(null);
 		await fetchBeneficiaries(() => false);
 	}, [fetchBeneficiaries]);
+
+	/** Manual refresh: re-displays the spinner before loading again. */
+	const refresh = useCallback(async () => {
+		await reloadBeneficiaries();
+	}, [reloadBeneficiaries]);
 
 	useAsyncLoader(fetchBeneficiaries);
 
@@ -174,7 +265,7 @@ export default function BeneficiairePage() {
 			await createFamilyMember(kind, input, image);
 			notify("Bénéficiaire créé avec succès.");
 			setCreateOpen(false);
-			await fetchBeneficiaries(() => false);
+			await reloadBeneficiaries();
 		} catch (caught) {
 			notify(
 				explainKnownBackendDefect(
@@ -212,7 +303,7 @@ export default function BeneficiairePage() {
 			}
 			notify("Bénéficiaire mis à jour.");
 			setEditTarget(null);
-			await fetchBeneficiaries(() => false);
+			await reloadBeneficiaries();
 		} catch (caught) {
 			notify(errorMessage(caught, "Mise à jour impossible."), "error");
 		} finally {
@@ -227,7 +318,7 @@ export default function BeneficiairePage() {
 			await updateBeneficiaryObservation(observationTarget.idp, observation);
 			notify("Observation enregistrée.");
 			setObservationTarget(null);
-			await fetchBeneficiaries(() => false);
+			await reloadBeneficiaries();
 		} catch (caught) {
 			notify(errorMessage(caught, "Enregistrement impossible."), "error");
 		} finally {
@@ -246,7 +337,7 @@ export default function BeneficiairePage() {
 			const resource = row.codeFamille === "CONJOINT" ? "spouse" : "child";
 			await requestDeletion(resource, member.id);
 			notify("Demande de suppression envoyée.");
-			await fetchBeneficiaries(() => false);
+			await reloadBeneficiaries();
 		} catch (caught) {
 			notify(errorMessage(caught, "Demande de suppression impossible."), "error");
 		}
@@ -260,6 +351,22 @@ export default function BeneficiairePage() {
 			notify("Impossible de copier l'identifiant.", "error");
 		}
 	}
+
+	const filteredRows = useMemo(
+		() =>
+			rows.filter(
+				(row) =>
+					(familyFilter === "all" || row.codeFamille === familyFilter) &&
+					(sexFilter === "all" || row.sexe === sexFilter) &&
+					(agentStatusFilter === "all" ||
+						row.agentType === agentStatusFilter),
+			),
+		[rows, familyFilter, sexFilter, agentStatusFilter],
+	);
+	const sortedRows = useMemo(
+		() => sortBeneficiaries(filteredRows, sortBy),
+		[filteredRows, sortBy],
+	);
 
 	const columns: Column<BeneficiaryRow>[] = [
 		{
@@ -391,13 +498,20 @@ export default function BeneficiairePage() {
 							}}
 						>
 							<option value="matricule">Par matricule agent</option>
-			<option value="nom">Par nom</option>
+							<option value="nom">Par nom</option>
 							<option value="idp">Par identifiant bénéficiaire</option>
 						</select>
 						<input
 							className="field"
 							value={searchDraft}
-			placeholder={searchMode === "idp" ? "Ex. 012AGT001" : searchMode === "nom" ? "Ex. RAKOTO" : "Ex. M1234"}
+							inputMode={searchMode === "matricule" ? "numeric" : "text"}
+							placeholder={
+								searchMode === "idp"
+									? "Ex. 012AGT001"
+									: searchMode === "nom"
+										? "Ex. RAKOTO Noro"
+										: "Ex. 1234"
+							}
 							onChange={(event) => setSearchDraft(event.target.value)}
 						/>
 					</div>
@@ -420,11 +534,95 @@ export default function BeneficiairePage() {
 						)}
 					</div>
 				</form>
+				<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+					<div>
+						<label className="label">Lien familial</label>
+						<select
+							className="field"
+							value={familyFilter}
+							onChange={(event) =>
+								setFamilyFilter(event.target.value as FamilyFilter)
+							}
+						>
+							<option value="all">Tous les bénéficiaires</option>
+							<option value="AGENT">{labelCodeFamille("AGENT")}</option>
+							<option value="CONJOINT">{labelCodeFamille("CONJOINT")}</option>
+							<option value="ENFANT">{labelCodeFamille("ENFANT")}</option>
+						</select>
+					</div>
+					<div>
+						<label className="label">Sexe</label>
+						<select
+							className="field"
+							value={sexFilter}
+							onChange={(event) => setSexFilter(event.target.value as SexFilter)}
+						>
+							<option value="all">Tous</option>
+							<option value="FEMININ">{labelSexe("FEMININ")}</option>
+							<option value="MASCULIN">{labelSexe("MASCULIN")}</option>
+						</select>
+					</div>
+					<div>
+						<label className="label">Statut de l’agent</label>
+						<select
+							className="field"
+							value={agentStatusFilter}
+							onChange={(event) =>
+								setAgentStatusFilter(
+									event.target.value as AgentStatusFilter,
+								)
+							}
+						>
+							<option value="all">Actifs et retraités</option>
+							<option value="AGENT_ACTIF">Agents actifs</option>
+							<option value="AGENT_RETRAITE">Agents retraités</option>
+						</select>
+					</div>
+					<div>
+						<label className="label">Trier par</label>
+						<select
+							className="field"
+							value={sortBy}
+							onChange={(event) =>
+								setSortBy(event.target.value as BeneficiarySort)
+							}
+						>
+							<option value="name-asc">Nom, prénom (A → Z)</option>
+							<option value="name-desc">Nom, prénom (Z → A)</option>
+							<option value="idp-asc">Identifiant bénéficiaire</option>
+							<option value="matricule-asc">Matricule agent (croissant)</option>
+							<option value="matricule-desc">
+								Matricule agent (décroissant)
+							</option>
+							<option value="birth-date-asc">
+								Date de naissance (plus âgé d’abord)
+							</option>
+						</select>
+					</div>
+				</div>
 				<p className="text-xs text-slate-400">
 					{appliedSearch
-						? `Recherche ${searchMode === "idp" ? "par identifiant bénéficiaire" : "par matricule"} : ${appliedSearch}`
+						? `Recherche ${
+								searchMode === "idp"
+									? "par identifiant bénéficiaire"
+									: searchMode === "nom"
+										? "par nom / prénom"
+										: "par matricule agent"
+							} : ${appliedSearch}`
 						: `${rows.length} bénéficiaire(s) chargé(s) à partir de ${agents.length} agent(s).`}
+					{" — "}
+					{sortedRows.length} résultat(s) après filtres.
 				</p>
+				{failedMatricules.length > 0 && (
+					<p
+						className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+						role="status"
+					>
+						Chargement partiel : {failedMatricules.length} agent(s) n’ont pas
+						pu être interrogés. Les résultats peuvent être incomplets.
+						Actualisez pour réessayer.
+					</p>
+				)}
 			</div>
 
 			<div className="mt-4 space-y-4">
@@ -441,9 +639,14 @@ export default function BeneficiairePage() {
 
 				{!loading && !error && (
 					<DataTable
-						rows={rows}
+						key={`${searchMode}-${appliedSearch}-${familyFilter}-${sexFilter}-${agentStatusFilter}-${sortBy}`}
+						rows={sortedRows}
 						columns={columns}
-						empty="Aucun bénéficiaire pour cette recherche."
+						empty={
+							rows.length > 0
+								? "Aucun bénéficiaire pour ces filtres."
+								: "Aucun bénéficiaire pour cette recherche."
+						}
 						onEdit={canWriteBeneficiaries ? (row) => setEditTarget(row) : undefined}
 						rowActions={canWriteBeneficiaries || canManageDeletions ? (row) => (
 							<>

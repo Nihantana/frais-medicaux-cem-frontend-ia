@@ -180,6 +180,7 @@ export const apiRoutes = {
 	agentsFiltered: "/agents/search",
 	agentSearchLastName: "/agents/search/last-name",
 	agentSearchFirstName: "/agents/search/first-name",
+	agentSearchName: "/agents/search/name",
 	agentCreate: "/agents",
 	agentInformation: (matricule: string) =>
 		`/agents/${encodeURIComponent(matricule)}`,
