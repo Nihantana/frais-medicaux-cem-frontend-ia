@@ -2081,16 +2081,16 @@ export interface components {
             /** @enum {string} */
             statutPEC: "AGENT" | "DIRECTEUR" | "CHEF_SERVICE" | "CHEF_AGENCE";
             /** Format: date-time */
-            dateNaissance: string;
+            dateNaissance: string | null;
             /** @enum {string} */
             sexe: "MASCULIN" | "FEMININ";
             /** @enum {string} */
             backOfficeFrontOffice: "RETRAITE" | "AGENCE" | "DIRECTION";
             email?: string | null;
             observationMatricule?: string | null;
-            carteProfessionnellePath: string;
+            carteProfessionnellePath: string | null;
             /** Format: date-time */
-            dateEntree: string;
+            dateEntree: string | null;
             fonction?: string | null;
             categorieID?: string | null;
             structureID?: string | null;
@@ -2104,9 +2104,9 @@ export interface components {
             /** @enum {string} */
             statutPEC: "AGENT" | "DIRECTEUR" | "CHEF_SERVICE" | "CHEF_AGENCE";
             observationMatricule?: string | null;
-            carteProfessionnellePath: string;
+            carteProfessionnellePath: string | null;
             /** Format: date-time */
-            dateEntree: string;
+            dateEntree: string | null;
             /** @enum {string} */
             agentType: "AGENT_ACTIF" | "AGENT_RETRAITE";
             structureID?: string | null;
@@ -2120,7 +2120,7 @@ export interface components {
             nom: string;
             prenom: string;
             /** Format: date-time */
-            dateNaissance: string;
+            dateNaissance: string | null;
             /** @enum {string} */
             sexe: "MASCULIN" | "FEMININ";
             agent: components["schemas"]["AgentDetailResponseDto"];
@@ -2168,7 +2168,7 @@ export interface components {
             nom: string;
             prenom: string;
             /** Format: date-time */
-            dateNaissance: string;
+            dateNaissance: string | null;
             /** @enum {string} */
             sexe: "MASCULIN" | "FEMININ";
             idp: string;
@@ -2189,24 +2189,24 @@ export interface components {
             nom: string;
             prenom: string;
             /** Format: date-time */
-            dateNaissance: string;
+            dateNaissance: string | null;
             /** @enum {string} */
             sexe: "MASCULIN" | "FEMININ";
             numConjoint: number;
             agentMatricule: number;
-            carteSocialePath: string;
+            carteSocialePath: string | null;
         };
         EnfantResponseDto: {
             id: number;
             nom: string;
             prenom: string;
             /** Format: date-time */
-            dateNaissance: string;
+            dateNaissance: string | null;
             /** @enum {string} */
             sexe: "MASCULIN" | "FEMININ";
             numEnfant: number;
             agentMatricule: number;
-            carteSocialePath: string;
+            carteSocialePath: string | null;
         };
         AgentFamilyCreateMultipartDto: {
             /** Format: binary */
@@ -2236,12 +2236,12 @@ export interface components {
             nom: string;
             prenom: string;
             /** Format: date-time */
-            dateNaissance: string;
+            dateNaissance: string | null;
             /** @enum {string} */
             sexe: "MASCULIN" | "FEMININ";
             numConjoint?: number | null;
             numEnfant?: number | null;
-            carteSocialPath: string;
+            carteSocialPath: string | null;
             agentMatricule: number;
         };
         ActeResponseDto: {
@@ -2392,6 +2392,8 @@ export interface components {
             attestationPath: string | null;
             /** Format: date-time */
             dateValidation: string | null;
+            /** Format: date-time */
+            dateDecision: string | null;
             naturePrestation: string;
             servicePrestataire: string | null;
             /** @enum {string} */
@@ -2402,6 +2404,10 @@ export interface components {
             datePEC: string;
             /** Format: date-time */
             createdAt: string;
+            creePar: string | null;
+            creeParId: number | null;
+            decisionPar: string | null;
+            decisionParId: number | null;
             /** @enum {string} */
             attestationStatut: "EN_ATTENTE" | "VALIDEE" | "REFUSEE";
         };
@@ -2410,8 +2416,8 @@ export interface components {
             adresse: string;
             /** @enum {string} */
             statut: "PRIVE" | "PUBLIC";
-            nif: string;
-            stat: string;
+            nif?: string | null;
+            stat?: string | null;
             /**
              * Format: date
              * @example 2026-01-01
@@ -2435,8 +2441,8 @@ export interface components {
             adresse: string;
             /** @enum {string} */
             statut: "PRIVE" | "PUBLIC";
-            nif: string;
-            stat: string;
+            nif: string | null;
+            stat: string | null;
             /** Format: date-time */
             dateDebutConvention: string;
             /** Format: date-time */
@@ -2447,14 +2453,15 @@ export interface components {
             observation: string | null;
             lieuID: number;
             categorieID: number;
+            hasConvention: boolean;
         };
         UpdateProviderDto: {
             nom?: string;
             adresse?: string;
             /** @enum {string} */
             statut?: "PRIVE" | "PUBLIC";
-            nif?: string;
-            stat?: string;
+            nif?: string | null;
+            stat?: string | null;
             /** Format: date */
             dateDebutConvention?: string;
             /** Format: date */

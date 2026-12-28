@@ -27,6 +27,11 @@ export interface Attestation {
 	idpBeneficiaire: string;
 	prestataireID: number;
 	createdAt: string;
+	creePar: string | null;
+	creeParId: number | null;
+	decisionPar: string | null;
+	decisionParId: number | null;
+	dateDecision: string | null;
 	datePEC: string;
 }
 

@@ -209,8 +209,8 @@ export function AgentForm({
       }
     }
     if (!state.nom.trim()) found.push("Le nom est obligatoire.");
-    else if (state.nom.trim().length > 25)
-      found.push("Le nom ne peut pas dépasser 25 caractères.");
+    else if (state.nom.trim().length > 100)
+      found.push("Le nom ne peut pas dépasser 100 caractères.");
     if (!state.prenom.trim()) found.push("Le prénom est obligatoire.");
     else if (state.prenom.trim().length > 100)
       found.push("Le prénom ne peut pas dépasser 100 caractères.");

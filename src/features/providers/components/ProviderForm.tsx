@@ -57,8 +57,8 @@ function fromProvider(provider: Provider): ProviderFormState {
 		nom: provider.nom,
 		adresse: provider.adresse,
 		statut: provider.statut,
-		nif: provider.nif,
-		stat: provider.stat,
+		nif: provider.nif ?? "",
+		stat: provider.stat ?? "",
 		dateDebutConvention: toDateInputValue(provider.dateDebutConvention),
 		dateFinConvention: toDateInputValue(provider.dateFinConvention),
 		listePrestation: provider.listePrestation,
@@ -74,9 +74,8 @@ function fromProvider(provider: Provider): ProviderFormState {
 /**
  * Provider create / update form.
  *
- * `nif` and `stat` are unique in the database, and `dateFinConvention` must be
- * after `dateDebutConvention` (`chk_prestataire_convention`): both rules are
- * checked here so the user gets a clear message instead of a 409/500.
+ * Supplied NIF/STAT values must be unique, and `dateFinConvention` must be
+ * after `dateDebutConvention` (`chk_prestataire_convention`).
  */
 export function ProviderForm({
 	mode,
@@ -123,8 +122,6 @@ export function ProviderForm({
 		const found: string[] = [];
 		if (!state.nom.trim()) found.push("Le nom est obligatoire.");
 		if (!state.adresse.trim()) found.push("L'adresse est obligatoire.");
-		if (!state.nif.trim()) found.push("Le NIF est obligatoire.");
-		if (!state.stat.trim()) found.push("Le STAT est obligatoire.");
 		if (!state.listePrestation.trim())
 			found.push("La liste des prestations est obligatoire.");
 		if (!state.dateDebutConvention)
@@ -157,8 +154,8 @@ export function ProviderForm({
 			nom: state.nom.trim(),
 			adresse: state.adresse.trim(),
 			statut: state.statut,
-			nif: state.nif.trim(),
-			stat: state.stat.trim(),
+			nif: state.nif.trim() || null,
+			stat: state.stat.trim() || null,
 			dateDebutConvention: state.dateDebutConvention,
 			dateFinConvention: state.dateFinConvention,
 			listePrestation: state.listePrestation.trim(),
@@ -173,8 +170,8 @@ export function ProviderForm({
 			const initial = fromProvider(provider);
 			const changed: Partial<CreateProviderInput> = {};
 			(Object.keys(payload) as (keyof CreateProviderInput)[]).forEach((key) => {
-				const next = String(payload[key]);
-				const previous = String(initial[key as keyof ProviderFormState]);
+				const next = String(payload[key] ?? "");
+				const previous = String(initial[key as keyof ProviderFormState] ?? "");
 				if (next !== previous) {
 					Object.assign(changed, { [key]: payload[key] });
 				}
@@ -229,15 +226,13 @@ export function ProviderForm({
 					label="NIF"
 					value={state.nif}
 					onChange={(value) => update("nif", value)}
-					required
-					hint="Doit être unique."
+					hint="Facultatif ; doit être unique s’il est renseigné."
 				/>
 				<TextField
 					label="STAT"
 					value={state.stat}
 					onChange={(value) => update("stat", value)}
-					required
-					hint="Doit être unique."
+					hint="Facultatif ; doit être unique s’il est renseigné."
 				/>
 				<SelectField
 					label="Lieu"

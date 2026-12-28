@@ -10,6 +10,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [theme, setThemeState] = useState<"light" | "dark">("light");
+  const userId = user?.id ?? null;
 
   async function refreshUser(): Promise<void> {
     const [nextUser, nextPermissions] = await Promise.all([
@@ -76,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   useEffect(() => {
-    if (user === null) return;
+    if (userId === null) return;
 
     let active = true;
     const refreshPermissions = async () => {
@@ -105,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       window.clearInterval(intervalle);
     };
-  }, [user?.id]);
+  }, [userId]);
 
   return (
     <AuthContext.Provider

@@ -189,8 +189,8 @@ export default function PrestatairePage() {
 			label: "NIF",
 			className: "w-[130px] min-w-[130px] max-w-[130px] overflow-hidden",
 			render: (row) => (
-				<span className="block whitespace-nowrap font-mono text-xs" title={row.nif}>
-					{row.nif}
+				<span className="block whitespace-nowrap font-mono text-xs" title={row.nif ?? ""}>
+					{orDash(row.nif)}
 				</span>
 			),
 		},
@@ -199,8 +199,8 @@ export default function PrestatairePage() {
 			label: "NSTAT",
 			className: "w-[150px] min-w-[150px] max-w-[150px] overflow-hidden",
 			render: (row) => (
-				<span className="block whitespace-nowrap font-mono text-xs" title={row.stat}>
-					{row.stat}
+				<span className="block whitespace-nowrap font-mono text-xs" title={row.stat ?? ""}>
+					{orDash(row.stat)}
 				</span>
 			),
 		},
@@ -279,13 +279,19 @@ export default function PrestatairePage() {
 						{formatDate(row.dateDebutConvention)} –{" "}
 						{formatDate(row.dateFinConvention)}
 					</div>
-					<button
-						type="button"
-						onClick={() => void openConvention(row.id)}
-						className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 underline decoration-red-300 underline-offset-2 hover:text-red-900"
-					>
-						<FileText size={14} /> Voir le PDF
-					</button>
+					{row.hasConvention ? (
+						<button
+							type="button"
+							onClick={() => void openConvention(row.id)}
+							className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 underline decoration-red-300 underline-offset-2 hover:text-red-900"
+						>
+							<FileText size={14} /> Voir le PDF
+						</button>
+					) : (
+						<span className="text-xs text-slate-500">
+							Convention non jointe
+						</span>
+					)}
 				</div>
 			),
 		},

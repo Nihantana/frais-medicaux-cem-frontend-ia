@@ -79,11 +79,11 @@ export interface AgentItem {
   nom: string;
   prenom: string;
   email: string | null;
-  dateNaissance: string;
+  dateNaissance: string | null;
   sexe: Sexe;
   statutPEC: StatutPEC;
   backOfficeFrontOffice: BackOfficeFrontOffice;
-  dateEntree: string;
+  dateEntree: string | null;
   observationMatricule: string | null;
   fonction: string | null;
   categorieID: string | null;
@@ -130,7 +130,7 @@ export interface FamilyMember {
   id: number;
   nom: string;
   prenom: string;
-  dateNaissance: string;
+  dateNaissance: string | null;
   sexe: Sexe;
   numConjoint: number | null;
   numEnfant: number | null;
@@ -158,7 +158,7 @@ export type FamilyKind = "conjoint" | "enfant";
 export interface Beneficiary {
   nom: string;
   prenom: string;
-  dateNaissance: string;
+  dateNaissance: string | null;
   sexe: Sexe;
   idp: string;
   observationIDP: string | null;

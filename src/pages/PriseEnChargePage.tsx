@@ -64,6 +64,20 @@ function referenceFor(attestation: Attestation): string {
 	return year ? `${year} - ${id}` : id;
 }
 
+function downloadFilenameFor(attestation: Attestation): string {
+	const safeIdp =
+		Array.from(attestation.idpBeneficiaire, (character) =>
+			/[<>:"/\\|?*]/.test(character) ||
+			character.charCodeAt(0) < 32 ||
+			character.charCodeAt(0) === 127
+				? "_"
+				: character,
+		)
+			.join("")
+			.replace(/[. ]+$/g, "") || "_";
+	return `ATTESTATION_PEC ${referenceFor(attestation).replace(/\s+-\s+/, "-")} ${safeIdp}.pdf`;
+}
+
 const ATTESTATION_STATUS_LABELS: Record<AttestationStatut, string> = {
 	EN_ATTENTE: "En attente",
 	VALIDEE: "Validée",
@@ -275,7 +289,9 @@ export default function PriseEnChargePage() {
 		setSearchedBeneficiary(null);
 		setSearchError(null);
 		if (!idp) {
-			setSearchError("Saisissez l’identifiant du bénéficiaire pour lancer la recherche.");
+			setSearchError(
+				"Saisissez l’identifiant du bénéficiaire pour lancer la recherche.",
+			);
 			return;
 		}
 
@@ -373,11 +389,14 @@ export default function PriseEnChargePage() {
 			const url = URL.createObjectURL(file);
 			const link = document.createElement("a");
 			link.href = url;
-			link.download = `attestation-${attestation.id}.pdf`;
+			link.download = downloadFilenameFor(attestation);
 			link.click();
 			URL.revokeObjectURL(url);
 		} catch (caught) {
-			notify(errorMessage(caught, "Impossible de télécharger l'attestation."), "error");
+			notify(
+				errorMessage(caught, "Impossible de télécharger l'attestation."),
+				"error",
+			);
 		}
 	}
 
@@ -394,6 +413,16 @@ export default function PriseEnChargePage() {
 			key: "createdAt",
 			label: "Date saisie",
 			render: (row) => formatDate(row.createdAt),
+		},
+		{
+			key: "creePar",
+			label: "Créé par",
+			render: (row) => orDash(row.creePar),
+		},
+		{
+			key: "decisionPar",
+			label: "Décidé par",
+			render: (row) => orDash(row.decisionPar),
 		},
 		{
 			key: "idpBeneficiaire",
@@ -475,11 +504,15 @@ export default function PriseEnChargePage() {
 			render: (row) => orDash(row.servicePrestataire),
 		},
 		{ key: "naturePrestation", label: "Acte / Prestation" },
-		{ key: "reference", label: "Référence de prise en charge", render: (row) => referenceFor(row) },
 		{
-			key: "dateValidation",
-			label: "Date Validation",
-			render: (row) => formatDate(row.dateValidation),
+			key: "reference",
+			label: "Référence de prise en charge",
+			render: (row) => referenceFor(row),
+		},
+		{
+			key: "dateDecision",
+			label: "Date décision",
+			render: (row) => formatDate(row.dateDecision),
 		},
 		{
 			key: "statut",
@@ -658,7 +691,9 @@ export default function PriseEnChargePage() {
 									</p>
 									<dl className="mt-3 grid gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
 										<div>
-											<dt className="text-xs text-slate-500">Statut de prise en charge</dt>
+											<dt className="text-xs text-slate-500">
+												Statut de prise en charge
+											</dt>
 											<dd className="mt-0.5 font-medium text-slate-800">
 												{searchedAgent
 													? labelStatutPEC(searchedAgent.statutPEC)
@@ -759,45 +794,49 @@ export default function PriseEnChargePage() {
 											>
 												<Eye size={15} />
 											</button>
-											{canValidateAttestations && <button
-												className="btn-ghost text-emerald-700"
-												title="Valider l'attestation"
-												aria-label="Valider l'attestation"
-												onClick={() =>
-													setReviewTarget({
-														attestation: row,
-														action: "approve",
-													})
-												}
-											>
-												<Check size={15} />
-											</button>}
-											{canValidateAttestations && <button
-												className="btn-ghost text-red-600"
-												title="Rejeter l'attestation"
-												aria-label="Rejeter l'attestation"
-												onClick={() =>
-													setReviewTarget({
-														attestation: row,
-														action: "reject",
-													})
-												}
-											>
-												<X size={15} />
-											</button>}
+											{canValidateAttestations && (
+												<button
+													className="btn-ghost text-emerald-700"
+													title="Valider l'attestation"
+													aria-label="Valider l'attestation"
+													onClick={() =>
+														setReviewTarget({
+															attestation: row,
+															action: "approve",
+														})
+													}
+												>
+													<Check size={15} />
+												</button>
+											)}
+											{canValidateAttestations && (
+												<button
+													className="btn-ghost text-red-600"
+													title="Rejeter l'attestation"
+													aria-label="Rejeter l'attestation"
+													onClick={() =>
+														setReviewTarget({
+															attestation: row,
+															action: "reject",
+														})
+													}
+												>
+													<X size={15} />
+												</button>
+											)}
 										</>
 									)
 								: statusFilter === "VALIDEE"
 									? (row) => (
-										<button
-											className="btn-ghost text-sky-700"
-											title="Télécharger l'attestation PDF"
-											aria-label="Télécharger l'attestation PDF"
-											onClick={() => void handleDownload(row)}
-										>
-											<Download size={15} />
-										</button>
-									)
+											<button
+												className="btn-ghost text-sky-700"
+												title="Télécharger l'attestation PDF"
+												aria-label="Télécharger l'attestation PDF"
+												onClick={() => void handleDownload(row)}
+											>
+												<Download size={15} />
+											</button>
+										)
 									: undefined
 						}
 					/>

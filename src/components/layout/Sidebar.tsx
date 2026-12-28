@@ -20,6 +20,7 @@ import {
   X,
   LayoutDashboard,
   ChartNoAxesCombined,
+  FileSpreadsheet,
   Moon,
   Sun,
   type LucideIcon,
@@ -40,6 +41,7 @@ type NavLinkEntry = {
   label: string;
   icon: LucideIcon;
   permission: string;
+  adminOnly?: boolean;
 };
 type NavSectionEntry = { section: string };
 type NavEntry = NavLinkEntry | NavSectionEntry;
@@ -62,6 +64,7 @@ const nav: NavEntry[] = [
   { to: "/referentiels", label: "Référentiels", icon: Settings, permission: "reference-data.read" },
   { to: "/utilisateurs", label: "Utilisateurs", icon: Users, permission: "admin.manage" },
   { to: "/roles", label: "Rôles et permissions", icon: ShieldCheck, permission: "admin.manage" },
+  { to: "/imports/prestataires", label: "Import Excel", icon: FileSpreadsheet, permission: "admin.manage", adminOnly: true },
   { to: "/audit", label: "Audit et sessions", icon: ClipboardList, permission: "audit.read" },
   {
     to: "/demandes-suppression",
@@ -236,7 +239,10 @@ export default function Sidebar({ children }: { children: React.ReactNode }) {
                   .slice(idx + 1, end)
                   .some(
                     (entry) =>
-                      "to" in entry && hasPermission(entry.permission),
+                      "to" in entry &&
+                      (entry.adminOnly
+                        ? user?.roles.includes("ADMINISTRATEUR")
+                        : hasPermission(entry.permission)),
                   );
                 return hasVisibleLink ? (
                   <div
@@ -247,7 +253,11 @@ export default function Sidebar({ children }: { children: React.ReactNode }) {
                   </div>
                 ) : null;
               }
-              if (!hasPermission(item.permission)) return null;
+              if (item.adminOnly) {
+                if (!user?.roles.includes("ADMINISTRATEUR")) return null;
+              } else if (!hasPermission(item.permission)) {
+                return null;
+              }
               return (
                 <NavLink
                   key={item.to}

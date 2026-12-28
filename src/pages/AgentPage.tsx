@@ -71,7 +71,7 @@ function sortAgents(rows: AgentRow[], sortBy: AgentSort): AgentRow[] {
 				return -byMatricule || byLastName || byFirstName;
 			case "entry-date-desc":
 				return (
-					right.dateEntree.localeCompare(left.dateEntree) ||
+					(right.dateEntree ?? "").localeCompare(left.dateEntree ?? "") ||
 					byLastName ||
 					byFirstName ||
 					byMatricule
@@ -123,27 +123,37 @@ export default function AgentPage() {
 	const [cardPreviewTarget, setCardPreviewTarget] = useState<AgentRow | null>(
 		null,
 	);
-	const [cardPreviewError, setCardPreviewError] = useState(false);
-	const [cardPreviewUrl, setCardPreviewUrl] = useState<string | null>(null);
+	const [cardPreview, setCardPreview] = useState<{
+		matricule: string;
+		url?: string;
+		error?: boolean;
+	} | null>(null);
+	const cardPreviewMatchesTarget =
+		cardPreviewTarget !== null &&
+		cardPreview?.matricule === String(cardPreviewTarget.matricule);
+	const cardPreviewError = Boolean(
+		cardPreviewMatchesTarget && cardPreview?.error,
+	);
+	const cardPreviewUrl = cardPreviewMatchesTarget
+		? (cardPreview?.url ?? null)
+		: null;
 
 	useEffect(() => {
+		if (!cardPreviewTarget) return;
+
 		let cancelled = false;
 		let objectUrl: string | null = null;
-		if (!cardPreviewTarget) {
-			setCardPreviewUrl(null);
-			return;
-		}
-		setCardPreviewUrl(null);
-		void getAgentCard(String(cardPreviewTarget.matricule))
+		const matricule = String(cardPreviewTarget.matricule);
+		void getAgentCard(matricule)
 			.then((blob) => {
 				if (!blob.type.startsWith("image/")) {
 					throw new Error("Le serveur n'a pas renvoyé une image valide.");
 				}
 				objectUrl = URL.createObjectURL(blob);
-				if (!cancelled) setCardPreviewUrl(objectUrl);
+				if (!cancelled) setCardPreview({ matricule, url: objectUrl });
 			})
 			.catch(() => {
-				if (!cancelled) setCardPreviewError(true);
+				if (!cancelled) setCardPreview({ matricule, error: true });
 			});
 		return () => {
 			cancelled = true;
@@ -412,7 +422,7 @@ export default function AgentPage() {
 						aria-label={`Afficher la carte professionnelle de ${row.nom} ${row.prenom}`}
 						aria-haspopup="dialog"
 						onClick={() => {
-							setCardPreviewError(false);
+							setCardPreview(null);
 							setCardPreviewTarget(row);
 						}}
 					>
@@ -803,7 +813,10 @@ export default function AgentPage() {
 						? `${cardPreviewTarget.nom} ${cardPreviewTarget.prenom} · Matricule ${cardPreviewTarget.matricule}`
 						: undefined
 				}
-				onClose={() => setCardPreviewTarget(null)}
+				onClose={() => {
+					setCardPreviewTarget(null);
+					setCardPreview(null);
+				}}
 				width="max-w-5xl"
 			>
 				{cardPreviewTarget && (
@@ -815,7 +828,14 @@ export default function AgentPage() {
 								src={cardPreviewUrl}
 								alt={`Carte professionnelle de ${cardPreviewTarget.nom} ${cardPreviewTarget.prenom}`}
 								className="block max-h-[72vh] max-w-full rounded-md bg-white object-contain shadow-xl ring-1 ring-slate-300"
-								onError={() => setCardPreviewError(true)}
+								onError={() => {
+									setCardPreview((current) =>
+										current?.matricule ===
+										String(cardPreviewTarget.matricule)
+											? { ...current, error: true }
+											: current,
+									);
+								}}
 							/> : <span className="text-sm text-slate-500">Chargement de la carte…</span>
 						)}
 					</div>

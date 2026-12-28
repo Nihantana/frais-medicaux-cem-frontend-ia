@@ -125,7 +125,9 @@ function sortBeneficiaries(
 				return -byMatricule || byName || byFirstName || byIdp;
 			case "birth-date-asc":
 				return (
-					left.dateNaissance.localeCompare(right.dateNaissance) ||
+					(left.dateNaissance ?? "").localeCompare(
+						right.dateNaissance ?? "",
+					) ||
 					byName ||
 					byFirstName ||
 					byIdp

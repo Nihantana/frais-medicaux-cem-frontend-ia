@@ -85,20 +85,23 @@ export function resolveFamilyMember(
 	member: {
 		nom: string;
 		prenom: string;
-		dateNaissance: string;
+		dateNaissance: string | null;
 		sexe: string;
 		codeFamille: string;
 	},
 ): FamilyMember | undefined {
 	const isChild = member.codeFamille === "ENFANT";
-	return members.find(
+	const matches = members.filter(
 		(candidate) =>
 			(isChild ? candidate.numEnfant !== null : candidate.numConjoint !== null) &&
 			candidate.nom === member.nom &&
 			candidate.prenom === member.prenom &&
 			candidate.sexe === member.sexe &&
-			sameDay(candidate.dateNaissance, member.dateNaissance),
+			(member.dateNaissance === null || candidate.dateNaissance === null
+				? candidate.dateNaissance === member.dateNaissance
+				: sameDay(candidate.dateNaissance, member.dateNaissance)),
 	);
+	return matches.length === 1 ? matches[0] : undefined;
 }
 
 /** Resolves the family-member ID required by `GET /agent-families/family-members/:id/card`. */
@@ -125,6 +128,7 @@ export async function resolveFamilyMemberCardUrl(
 }
 
 /** Compares two ISO strings on the calendar day only (time part is noise). */
-function sameDay(left: string, right: string): boolean {
+function sameDay(left: string | null, right: string): boolean {
+	if (!left || !right) return false;
 	return left.slice(0, 10) === right.slice(0, 10);
 }

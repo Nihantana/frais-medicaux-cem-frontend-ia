@@ -268,6 +268,20 @@ export const apiRoutes = {
 	// --- Providers ----------------------------------------------------------
 	providers: "/providers",
 	providersFilter: "/providers/search",
+	providerImportPreview: "/admin/imports/prestataires/preview",
+	providerImportApply: "/admin/imports/prestataires/apply",
+	agentImportPreview: "/admin/imports/agents/preview",
+	agentImportApply: "/admin/imports/agents/apply",
+	beneficiaryImportPreview: "/admin/imports/beneficiaries/preview",
+	beneficiaryImportApply: "/admin/imports/beneficiaries/apply",
+	agentCategoryImportPreview: "/admin/imports/categories-agents/preview",
+	agentCategoryImportApply: "/admin/imports/categories-agents/apply",
+	organizationalStructureImportPreview:
+		"/admin/imports/structures-organisationnelles/preview",
+	organizationalStructureImportApply:
+		"/admin/imports/structures-organisationnelles/apply",
+	acteImportPreview: "/admin/imports/actes/preview",
+	acteImportApply: "/admin/imports/actes/apply",
 	provider: (id: number) => `/providers/${id}`,
 	providerConvention: (id: number) => `/providers/${id}/convention`,
 	providerDeletionRequests: "/providers/deletion-requests",

@@ -23,6 +23,7 @@ import PaiePage from "../pages/PaiePage";
 import DashboardPage from "../pages/DashboardPage";
 import StatisticsPage from "../pages/StatisticsPage";
 import ConsommationsPage from "../pages/ConsommationsPage";
+import ProviderImportPage from "../pages/ProviderImportPage";
 import { ROUTES } from "../constants/routes";
 
 function AppShell({ children }: { children: ReactNode }) {
@@ -63,6 +64,16 @@ function RequirePermission({
   ) : (
     <div className="p-8 text-center text-slate-600">
       Aucun accès applicatif n’est attribué à votre compte.
+    </div>
+  );
+}
+
+function RequireAdministrator({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  if (user?.roles.includes("ADMINISTRATEUR")) return children;
+  return (
+    <div className="p-8 text-center text-slate-600">
+      Accès réservé aux administrateurs.
     </div>
   );
 }
@@ -143,6 +154,16 @@ export default function AppRoutes() {
               <RoleManagementPage />
             </AppShell>
           </RequirePermission>
+        }
+      />
+      <Route
+        path={ROUTES.imports}
+        element={
+          <RequireAdministrator>
+            <AppShell>
+              <ProviderImportPage />
+            </AppShell>
+          </RequireAdministrator>
         }
       />
       <Route

@@ -17,7 +17,7 @@ export default function useScrollToT5XAddRow(isLoaded: boolean, activeTable: T5X
 		if (!row) return;
 		row.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
 		window.setTimeout(() => row.focus({ preventScroll: true }), 250);
-	}, [activeTable, addRowId, getRefs]);
+	}, [activeTable, getRefs]);
 
 	useEffect(() => {
 		if (!isLoaded) return;
