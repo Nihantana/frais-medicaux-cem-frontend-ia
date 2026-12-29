@@ -85,7 +85,7 @@ const ATTESTATION_STATUS_LABELS: Record<AttestationStatut, string> = {
 };
 
 export default function PriseEnChargePage() {
-	const { hasPermission } = useAuth();
+	const { hasPermission, user } = useAuth();
 	const canWriteAttestations = hasPermission("attestations.write");
 	const canValidateAttestations = hasPermission("attestations.validate");
 	const [attestations, setAttestations] = useState<Attestation[]>([]);
@@ -796,9 +796,18 @@ export default function PriseEnChargePage() {
 											</button>
 											{canValidateAttestations && (
 												<button
-													className="btn-ghost text-emerald-700"
-													title="Valider l'attestation"
-													aria-label="Valider l'attestation"
+													className="btn-ghost text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+													title={
+														row.creeParId === user?.id
+															? "Vous ne pouvez pas valider une prise en charge que vous avez initiée."
+															: "Valider l'attestation"
+													}
+													aria-label={
+														row.creeParId === user?.id
+															? "Validation impossible : vous avez initié cette prise en charge"
+															: "Valider l'attestation"
+													}
+													disabled={row.creeParId === user?.id}
 													onClick={() =>
 														setReviewTarget({
 															attestation: row,
