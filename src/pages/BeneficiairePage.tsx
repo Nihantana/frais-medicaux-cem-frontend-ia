@@ -7,7 +7,7 @@ import {
 	Search,
 	Trash2,
 } from "lucide-react";
-import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
 import {
 	BeneficiaryEditForm,
 	BeneficiaryObservationForm,
@@ -70,9 +70,25 @@ type BeneficiarySort =
 	| "birth-date-asc";
 
 type BeneficiaryCache = {
+	agents: AgentItem[];
 	beneficiaries: Beneficiary[];
 	failedMatricules: string[];
+	cachedAt: number;
 };
+
+const BENEFICIARY_CACHE_TTL_MS = 60_000;
+const beneficiaryCacheByUser = new Map<number, BeneficiaryCache>();
+
+function getCachedBeneficiaries(userId: number | null): BeneficiaryCache | null {
+	if (userId === null) return null;
+	const cached = beneficiaryCacheByUser.get(userId);
+	if (!cached) return null;
+	if (Date.now() - cached.cachedAt >= BENEFICIARY_CACHE_TTL_MS) {
+		beneficiaryCacheByUser.delete(userId);
+		return null;
+	}
+	return cached;
+}
 
 const beneficiarySortCollator = new Intl.Collator("fr", {
 	numeric: true,
@@ -142,20 +158,30 @@ function sortBeneficiaries(
 }
 
 export default function BeneficiairePage() {
-	const { hasPermission } = useAuth();
+	const { hasPermission, user } = useAuth();
+	const cacheKey = user?.id ?? null;
+	const cachedAtMount = getCachedBeneficiaries(cacheKey);
 	const canWriteBeneficiaries = hasPermission("beneficiaries.write");
 	const canManageDeletions = hasPermission("deletions.manage");
-	const [rows, setRows] = useState<BeneficiaryRow[]>([]);
-	const [agents, setAgents] = useState<AgentItem[]>([]);
-	const [loading, setLoading] = useState(true);
+	const [rows, setRows] = useState<BeneficiaryRow[]>(
+		() =>
+			cachedAtMount?.beneficiaries.map((item) => ({
+				...item,
+				id: item.idp,
+			})) ?? [],
+	);
+	const [agents, setAgents] = useState<AgentItem[]>(
+		() => cachedAtMount?.agents ?? [],
+	);
+	const [loading, setLoading] = useState(cachedAtMount === null);
 	const [error, setError] = useState<string | null>(null);
-	const [failedMatricules, setFailedMatricules] = useState<string[]>([]);
+	const [failedMatricules, setFailedMatricules] = useState<string[]>(
+		() => cachedAtMount?.failedMatricules ?? [],
+	);
 	const [progress, setProgress] = useState<{
 		loaded: number;
 		total: number;
 	} | null>(null);
-	const beneficiaryCache = useRef<BeneficiaryCache | null>(null);
-
 	const [searchMode, setSearchMode] = useState<SearchMode>("matricule");
 	const [searchDraft, setSearchDraft] = useState("");
 	const [appliedSearch, setAppliedSearch] = useState("");
@@ -204,12 +230,11 @@ export default function BeneficiairePage() {
 					return;
 				}
 
-				let cached = beneficiaryCache.current;
+				let cached = getCachedBeneficiaries(cacheKey);
 				if (!cached) {
 					// No "list all beneficiaries" route exists: aggregate from agents.
 					const agentList = await listAgents();
 					if (isStale()) return;
-					setAgents(agentList);
 					setProgress({ loaded: 0, total: agentList.length });
 					const result = await listAllBeneficiaries(
 						agentList.map((agent) => agent.matricule),
@@ -220,9 +245,16 @@ export default function BeneficiairePage() {
 						},
 					);
 					if (isStale()) return;
-					cached = result;
-					beneficiaryCache.current = cached;
+					cached = {
+						agents: agentList,
+						...result,
+						cachedAt: Date.now(),
+					};
+					if (cacheKey !== null) {
+						beneficiaryCacheByUser.set(cacheKey, cached);
+					}
 				}
+				setAgents(cached.agents);
 				setFailedMatricules(cached.failedMatricules);
 				const filteredBeneficiaries = appliedSearch
 					? cached.beneficiaries.filter((item) =>
@@ -244,15 +276,15 @@ export default function BeneficiairePage() {
 				}
 			}
 		},
-		[appliedSearch, searchMode],
+		[appliedSearch, cacheKey, searchMode],
 	);
 
 	const reloadBeneficiaries = useCallback(async () => {
-		beneficiaryCache.current = null;
+		if (cacheKey !== null) beneficiaryCacheByUser.delete(cacheKey);
 		setLoading(true);
 		setError(null);
 		await fetchBeneficiaries(() => false);
-	}, [fetchBeneficiaries]);
+	}, [cacheKey, fetchBeneficiaries]);
 
 	/** Manual refresh: re-displays the spinner before loading again. */
 	const refresh = useCallback(async () => {
