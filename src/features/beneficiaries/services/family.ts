@@ -1,4 +1,4 @@
-import { apiRoutes, apiService, imageFormData } from "../../../services/api";
+import { api, apiRoutes, apiService, imageFormData } from "../../../services/api";
 import type { UpdatePartialFamilleAgentDto } from "../../../api/domains/famille-agent";
 import type {
 	Beneficiary,
@@ -7,7 +7,6 @@ import type {
 	FamilyMember,
 	UpdateFamilyMemberInput,
 } from "../../../types/api";
-import { resolveFamilyCardUrl } from "../../../services/api";
 
 const familyCardMembersByMatricule = new Map<string, Promise<FamilyMember[]>>();
 
@@ -104,13 +103,13 @@ export function resolveFamilyMember(
 	return matches.length === 1 ? matches[0] : undefined;
 }
 
-/** Resolves the family-member ID required by `GET /agent-families/family-members/:id/card`. */
-export async function resolveFamilyMemberCardUrl(
+/** Fetches the authenticated card image for a family member. */
+export async function getFamilyMemberCard(
 	beneficiary: Pick<
 		Beneficiary,
 		"matricule" | "nom" | "prenom" | "dateNaissance" | "sexe" | "codeFamille"
 	>,
-): Promise<string | null> {
+): Promise<Blob | null> {
 	let membersRequest = familyCardMembersByMatricule.get(beneficiary.matricule);
 	if (!membersRequest) {
 		membersRequest = listFamilyMembers(beneficiary.matricule);
@@ -124,7 +123,11 @@ export async function resolveFamilyMemberCardUrl(
 		throw error;
 	}
 	const member = resolveFamilyMember(members, beneficiary);
-	return member ? resolveFamilyCardUrl(member.id) : null;
+	if (!member) return null;
+	const response = await api.get<Blob>(apiRoutes.agentFamilyCard(member.id), {
+		responseType: "blob",
+	});
+	return response.data;
 }
 
 /** Compares two ISO strings on the calendar day only (time part is noise). */

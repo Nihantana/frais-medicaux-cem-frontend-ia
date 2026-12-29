@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getAgentCard } from "../../features/agents/services/agents";
-import { resolveFamilyMemberCardUrl } from "../../features/beneficiaries/services/family";
+import { getFamilyMemberCard } from "../../features/beneficiaries/services/family";
 import type { Beneficiary } from "../../types/api";
 
 function initials(value: string): string {
@@ -99,9 +99,18 @@ export function ImageThumb({
 			sexe: familySexe,
 			codeFamille: familyCode,
 		};
-		void resolveFamilyMemberCardUrl(familyIdentity)
-			.then((imageUrl) => {
-				if (!cancelled) setResolvedImage({ key: imageKey, url: imageUrl });
+		void getFamilyMemberCard(familyIdentity)
+			.then((blob) => {
+				if (!blob) {
+					if (!cancelled) setResolvedImage({ key: imageKey, url: null });
+					return;
+				}
+				if (!blob.type.startsWith("image/")) {
+					throw new Error("Le serveur n'a pas renvoyé une image valide.");
+				}
+				objectUrl = URL.createObjectURL(blob);
+				if (cancelled) URL.revokeObjectURL(objectUrl);
+				else setResolvedImage({ key: imageKey, url: objectUrl });
 			})
 			.catch(() => {
 				if (!cancelled) setResolvedImage({ key: imageKey, url: null });
