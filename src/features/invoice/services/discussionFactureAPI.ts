@@ -29,7 +29,7 @@ export async function suivreDiscussionFacture(
 	onError: (error: Error) => void,
 	onConnectionChange?: (connected: boolean) => void,
 ): Promise<() => void> {
-	const socket = io(`${API_BASE_URL.replace(/\/+$/, "")}/discussions`, {
+	const socket = io(new URL("/discussions", API_BASE_URL).toString(), {
 		auth: (callback) => {
 			void getKeycloakAccessToken()
 				.then((token) => callback({ token }))
