@@ -1,5 +1,6 @@
 import {
 	Copy,
+	Camera,
 	MessageSquare,
 	Plus,
 	RefreshCw,
@@ -12,6 +13,7 @@ import {
 	BeneficiaryObservationForm,
 	FamilyMemberCreateForm,
 } from "../features/beneficiaries/components/BeneficiaryForm";
+import { BeneficiaryCardForm } from "../features/beneficiaries/components/BeneficiaryCardForm";
 import { Badge } from "../components/ui/Badge";
 import { DataTable, type Column } from "../components/ui/DataTable";
 import { ErrorBlock, LoadingBlock } from "../components/ui/Feedback";
@@ -31,6 +33,7 @@ import {
 	createFamilyMember,
 	listFamilyMembers,
 	resolveFamilyMember,
+	updateFamilyMemberCard,
 	updateFamilyMemberInformation,
 } from "../features/beneficiaries/services/family";
 import { requestDeletion } from "../features/deletions/services/deletions";
@@ -164,6 +167,7 @@ export default function BeneficiairePage() {
 
 	const [createOpen, setCreateOpen] = useState(false);
 	const [editTarget, setEditTarget] = useState<BeneficiaryRow | null>(null);
+	const [cardTarget, setCardTarget] = useState<BeneficiaryRow | null>(null);
 	const [observationTarget, setObservationTarget] =
 		useState<BeneficiaryRow | null>(null);
 	const [submitting, setSubmitting] = useState(false);
@@ -313,6 +317,36 @@ export default function BeneficiairePage() {
 		}
 	}
 
+	async function handleCardUpload(image: File): Promise<void> {
+		const target = cardTarget;
+		if (!target || target.codeFamille === "AGENT") return;
+		setSubmitting(true);
+		try {
+			const members = await listFamilyMembers(target.matricule);
+			const member = resolveFamilyMember(members, target);
+			if (!member) {
+				throw new Error("Identifiant du membre de la famille introuvable.");
+			}
+			const kind: FamilyKind =
+				target.codeFamille === "CONJOINT" ? "conjoint" : "enfant";
+			await updateFamilyMemberCard(kind, member.id, image);
+			notify(
+				target.carteSocialePath
+					? "Carte sociale mise à jour."
+					: "Carte sociale ajoutée.",
+			);
+			setCardTarget(null);
+			await reloadBeneficiaries();
+		} catch (caught) {
+			notify(
+				errorMessage(caught, "Enregistrement de la carte sociale impossible."),
+				"error",
+			);
+		} finally {
+			setSubmitting(false);
+		}
+	}
+
 	async function handleObservation(observation: string | null): Promise<void> {
 		if (!observationTarget) return;
 		setSubmitting(true);
@@ -435,15 +469,36 @@ export default function BeneficiairePage() {
 			key: "carte",
 			label: "Carte",
 			render: (row) => (
-				<ImageThumb
-					path={row.carteSocialePath ?? row.carteProfessionnellePath}
-					name={`${row.nom} ${row.prenom}`}
-					agentMatricule={
-						row.codeFamille === "AGENT" ? row.matricule : undefined
-					}
-					familyMember={row.codeFamille === "AGENT" ? undefined : row}
-					size={40}
-				/>
+				<span className="inline-flex items-center gap-2">
+					<ImageThumb
+						path={row.carteSocialePath ?? row.carteProfessionnellePath}
+						name={`${row.nom} ${row.prenom}`}
+						agentMatricule={
+							row.codeFamille === "AGENT" ? row.matricule : undefined
+						}
+						familyMember={row.codeFamille === "AGENT" ? undefined : row}
+						size={40}
+					/>
+					{canWriteBeneficiaries && row.codeFamille !== "AGENT" && (
+						<button
+							type="button"
+							className="btn-ghost text-blue-700"
+							title={
+								row.carteSocialePath
+									? "Modifier la carte sociale"
+									: "Ajouter une carte sociale"
+							}
+							aria-label={
+								row.carteSocialePath
+									? `Modifier la carte sociale de ${row.nom} ${row.prenom}`
+									: `Ajouter une carte sociale à ${row.nom} ${row.prenom}`
+							}
+							onClick={() => setCardTarget(row)}
+						>
+							<Camera size={15} />
+						</button>
+					)}
+				</span>
 			),
 		},
 	];
@@ -705,6 +760,33 @@ export default function BeneficiairePage() {
 						submitting={submitting}
 						onSubmit={handleEdit}
 						onCancel={() => setEditTarget(null)}
+					/>
+				)}
+			</Modal>
+
+			<Modal
+				open={Boolean(cardTarget)}
+				title={
+					cardTarget?.carteSocialePath
+						? "Modifier la carte sociale"
+						: "Ajouter une carte sociale"
+				}
+				description={
+					cardTarget
+						? `${cardTarget.nom} ${cardTarget.prenom} · ${cardTarget.idp}`
+						: undefined
+				}
+				onClose={() => {
+					if (!submitting) setCardTarget(null);
+				}}
+				width="max-w-xl"
+			>
+				{cardTarget && (
+					<BeneficiaryCardForm
+						beneficiary={cardTarget}
+						submitting={submitting}
+						onSubmit={handleCardUpload}
+						onCancel={() => setCardTarget(null)}
 					/>
 				)}
 			</Modal>
