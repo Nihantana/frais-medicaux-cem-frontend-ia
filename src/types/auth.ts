@@ -12,4 +12,5 @@ export interface User {
   email: string;
   roles: Role[];
   hasPhoto: boolean;
+  mustChangePassword: boolean;
 }

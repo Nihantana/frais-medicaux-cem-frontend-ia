@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { fetchMe, fetchMyPermissions } from "../services/auth";
-import { initializeKeycloak, logoutKeycloak } from "../services/keycloak";
+import { changePassword as changePasswordRequest, fetchMe, fetchMyPermissions, login as loginRequest } from "../services/auth";
+import { logout, restoreAccessToken, setAccessToken } from "../services/session";
+import { setUnauthorizedHandler } from "../../../services/api";
 import type { User } from "../../../types/auth";
 import { AuthContext } from "./AuthContext";
 
@@ -11,6 +12,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [theme, setThemeState] = useState<"light" | "dark">("light");
   const userId = user?.id ?? null;
+
+  async function login(email: string, password: string): Promise<void> {
+    const response = await loginRequest(email, password);
+    setAccessToken(response.accessToken);
+    setUser(response.user);
+    setPermissions(response.user.mustChangePassword ? [] : await fetchMyPermissions());
+    setError(null);
+  }
+
+  async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await changePasswordRequest(currentPassword, newPassword);
+    setUser((current) => current === null ? current : { ...current, mustChangePassword: false });
+    setPermissions(await fetchMyPermissions());
+  }
+
+  async function logoutUser(): Promise<void> {
+    await logout();
+    setUser(null);
+    setPermissions([]);
+    setError(null);
+  }
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      void logoutUser();
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   async function refreshUser(): Promise<void> {
     const [nextUser, nextPermissions] = await Promise.all([
@@ -31,12 +60,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
-    initializeKeycloak()
+    const token = restoreAccessToken();
+    if (token === null) {
+      setLoading(false);
+      return () => { cancelled = true; };
+    }
+
+    Promise.resolve()
       .then(async () => {
-        const [data, grantedPermissions] = await Promise.all([
-          fetchMe(),
-          fetchMyPermissions(),
-        ]);
+        const data = await fetchMe();
+        const grantedPermissions = data.mustChangePassword ? [] : await fetchMyPermissions();
         return { data, grantedPermissions };
       })
       .then(({ data, grantedPermissions }) => {
@@ -55,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!cancelled) {
           setUser(null);
           setPermissions([]);
+          setAccessToken(null);
           setError(
             cause instanceof Error
               ? cause.message
@@ -121,7 +155,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         theme,
         setTheme,
         refreshUser,
-        logout: logoutKeycloak,
+        logout: logoutUser,
+        login,
+        changePassword,
       }}
     >
       {children}

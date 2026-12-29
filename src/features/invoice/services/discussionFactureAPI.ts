@@ -1,5 +1,5 @@
 import { API_BASE_URL, apiService } from "../../../services/api";
-import { getKeycloakAccessToken } from "../../auth/services/keycloak";
+import { getAccessToken } from "../../auth/services/session";
 import { io } from "socket.io-client";
 
 export type DiscussionMessage = {
@@ -31,16 +31,7 @@ export async function suivreDiscussionFacture(
 ): Promise<() => void> {
 	const socket = io(`${API_BASE_URL.replace(/\/+$/, "")}/discussions`, {
 		auth: (callback) => {
-			void getKeycloakAccessToken()
-				.then((token) => callback({ token }))
-				.catch((cause: unknown) => {
-					onError(
-						cause instanceof Error
-							? cause
-							: new Error("Le jeton de connexion est indisponible."),
-					);
-					callback({ token: "" });
-				});
+			callback({ token: getAccessToken() ?? "" });
 		},
 		transports: ["websocket"],
 	});

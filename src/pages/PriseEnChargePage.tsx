@@ -820,9 +820,10 @@ export default function PriseEnChargePage() {
 											)}
 											{canValidateAttestations && (
 												<button
-													className="btn-ghost text-red-600"
-													title="Rejeter l'attestation"
-													aria-label="Rejeter l'attestation"
+													className="btn-ghost text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
+													title={row.creeParId === user?.id ? "Vous ne pouvez pas rejeter une prise en charge que vous avez initiée." : "Rejeter l'attestation"}
+													aria-label={row.creeParId === user?.id ? "Rejet impossible : vous avez initié cette prise en charge" : "Rejeter l'attestation"}
+													disabled={row.creeParId === user?.id}
 													onClick={() =>
 														setReviewTarget({
 															attestation: row,

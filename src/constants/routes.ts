@@ -15,6 +15,7 @@ export const ROUTES = {
   invoiceT6: "/factures/t6",
   consumptions: "/suivi-consommations",
   statistics: "/statistiques",
+  pecStatistics: "/statistiques/prises-en-charge",
   paie: "/paie",
   assistant: "/assistant",
   T5ParAn: "/ParAn/:id/:label/:refSocial",

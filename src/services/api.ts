@@ -175,6 +175,8 @@ api.interceptors.response.use(
  * (agency codes such as `CEM 001`) stay valid.
  */
 export const apiRoutes = {
+	attestationStatistics: "/attestations/statistics",
+	attestationStatisticsExport: "/attestations/statistics/export",
 	// --- Agents -------------------------------------------------------------
 	agents: "/agents",
 	agentsFiltered: "/agents/search",
