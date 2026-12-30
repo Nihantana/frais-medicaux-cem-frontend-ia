@@ -1,4 +1,4 @@
-import { IdCard, Plus, RefreshCw, Search } from "lucide-react";
+import { Download, IdCard, Plus, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AgentForm } from "../features/agents/components/AgentForm";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
@@ -32,6 +32,7 @@ import { validateImageFile } from "../utils/image";
 import { notify } from "../utils/notify";
 import { useAuth } from "../features/auth";
 import { formatDate, labelSexe, labelStatutPEC, orDash } from "../utils/format";
+import { exportToExcel } from "../utils/exportExcel";
 
 /** The table needs a stable key: the matricule plays that role for agents. */
 type AgentRow = AgentItem & { id: string };
@@ -436,6 +437,26 @@ export default function AgentPage() {
 		{ key: "parQui", label: "Créé par", render: () => "—" },
 	];
 
+	const exportAgents = () => {
+		exportToExcel("agents", sortedAgents, [
+			{ label: "Matricule", value: (row) => row.matricule },
+			{ label: "Nom et prénom", value: (row) => `${row.nom} ${row.prenom}` },
+			{ label: "Nom", value: (row) => row.nom },
+			{ label: "Prénom", value: (row) => row.prenom },
+			{ label: "Email", value: (row) => orDash(row.email) },
+			{ label: "Fonction", value: (row) => orDash(row.fonction) },
+			{ label: "Statut de prise en charge", value: (row) => labelStatutPEC(row.statutPEC) },
+			{ label: "Sexe", value: (row) => labelSexe(row.sexe) },
+			{ label: "Catégorie", value: (row) => orDash(row.categorieID) },
+			{ label: "Affectation", value: (row) => row.backOfficeFrontOffice },
+			{ label: "Structure", value: (row) => orDash(row.structureID) },
+			{ label: "Service", value: (row) => orDash(row.codeService) },
+			{ label: "Date de naissance", value: (row) => formatDate(row.dateNaissance) },
+			{ label: "Date d'entrée", value: (row) => formatDate(row.dateEntree) },
+			{ label: "Observation", value: (row) => orDash(row.observationMatricule) },
+		]);
+	};
+
 	async function handleCreate(
 		input: CreateAgentInput,
 		image: File,
@@ -520,20 +541,23 @@ export default function AgentPage() {
 			<PageHeader
 				title="Gestion des Agents"
 				description="Créez, consultez et modifiez les agents. Les suppressions sont soumises à validation ; la carte professionnelle est gérée séparément."
-				actions={
-					<>
-						<button className="btn-secondary" onClick={() => void refresh()}>
+				 actions={
+					<div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
+						<button className="btn-secondary w-full whitespace-nowrap sm:w-auto" onClick={exportAgents} disabled={sortedAgents.length === 0}>
+							<Download size={16} /> Exporter Excel
+						</button>
+						<button className="btn-secondary w-full whitespace-nowrap sm:w-auto" onClick={() => void refresh()}>
 							<RefreshCw size={16} /> Actualiser
 						</button>
 						{canWriteAgents && (
 							<button
-								className="btn-primary"
+								className="btn-primary w-full whitespace-nowrap sm:w-auto"
 								onClick={() => void openCreateForm()}
 							>
 								<Plus size={16} /> Nouvel agent
 							</button>
 						)}
-					</>
+						</div>
 				}
 			/>
 

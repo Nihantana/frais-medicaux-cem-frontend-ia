@@ -1,4 +1,4 @@
-import { ChevronDown, FileText, Plus, RefreshCw, Search } from "lucide-react";
+import { ChevronDown, Download, FileText, Plus, RefreshCw, Search } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { Badge } from "../components/ui/Badge";
 import { DataTable, type Column } from "../components/ui/DataTable";
@@ -23,6 +23,7 @@ import { errorMessage } from "../utils/errors";
 import { useAuth } from "../features/auth";
 import { formatDate, labelProviderStatus, orDash } from "../utils/format";
 import { notify } from "../utils/notify";
+import { exportToExcel } from "../utils/exportExcel";
 
 export default function PrestatairePage() {
 	const { hasPermission } = useAuth();
@@ -121,6 +122,24 @@ export default function PrestatairePage() {
 		);
 	}, [providers, query, categorieNames, lieuNames]);
 	const hasFilters = Boolean(query.trim() || lieuFilter || categorieFilter);
+	const exportProviders = () => {
+		exportToExcel("prestataires", visible, [
+			{ label: "Prestataire", value: (row) => row.nom },
+			{ label: "Statut", value: (row) => labelProviderStatus(row.statut) },
+			{ label: "Catégorie", value: (row) => categorieNames.get(row.categorieID) ?? `#${row.categorieID}` },
+			{ label: "Lieu", value: (row) => lieuNames.get(row.lieuID) ?? `#${row.lieuID}` },
+			{ label: "Adresse", value: (row) => orDash(row.adresse) },
+			{ label: "NIF", value: (row) => orDash(row.nif) },
+			{ label: "NSTAT", value: (row) => orDash(row.stat) },
+			{ label: "Actes / Prestations", value: (row) => orDash(row.listePrestation) },
+			{ label: "Échéance renouvellement", value: (row) => formatDate(row.echeanceRenouvellement) },
+			{ label: "Échéance résiliation", value: (row) => formatDate(row.echeanceResiliation) },
+			{ label: "Observation", value: (row) => orDash(row.observation) },
+			{ label: "Début convention", value: (row) => formatDate(row.dateDebutConvention) },
+			{ label: "Fin convention", value: (row) => formatDate(row.dateFinConvention) },
+			{ label: "Convention jointe", value: (row) => (row.hasConvention ? "Oui" : "Non") },
+		]);
+	};
 
 	const openConvention = useCallback(async (providerId: number) => {
 		const tab = window.open("about:blank", "_blank");
@@ -354,6 +373,9 @@ export default function PrestatairePage() {
 				description="Établissements conventionnés : coordonnées, identifiants fiscaux, convention et prestations couvertes."
 				actions={
 					<>
+						<button className="btn-secondary" onClick={exportProviders} disabled={visible.length === 0}>
+							<Download size={16} /> Exporter Excel
+						</button>
 						<button className="btn-secondary" onClick={() => void refresh()}>
 							<RefreshCw size={16} /> Actualiser
 						</button>

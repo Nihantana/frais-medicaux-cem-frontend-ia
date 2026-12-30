@@ -1,6 +1,7 @@
 import {
 	Copy,
 	Camera,
+	Download,
 	MessageSquare,
 	Plus,
 	RefreshCw,
@@ -54,6 +55,7 @@ import {
 	labelSexe,
 	orDash,
 } from "../utils/format";
+import { exportToExcel } from "../utils/exportExcel";
 
 type BeneficiaryRow = Beneficiary & { id: string };
 
@@ -535,6 +537,22 @@ export default function BeneficiairePage() {
 		},
 	];
 
+	const exportBeneficiaries = () => {
+		exportToExcel("beneficiaires", sortedRows, [
+			{ label: "Identifiant bénéficiaire", value: (row) => row.idp },
+			{ label: "Nom et prénom", value: (row) => `${row.nom} ${row.prenom}` },
+			{ label: "Nom", value: (row) => row.nom },
+			{ label: "Prénom", value: (row) => row.prenom },
+			{ label: "Lien familial", value: (row) => labelCodeFamille(row.codeFamille) },
+			{ label: "Date de naissance", value: (row) => formatDate(row.dateNaissance) },
+			{ label: "Âge", value: (row) => orDash(calculateAge(row.dateNaissance)) },
+			{ label: "Sexe", value: (row) => labelSexe(row.sexe) },
+			{ label: "Matricule agent", value: (row) => row.matricule },
+			{ label: "Statut agent", value: (row) => row.agentType === "AGENT_ACTIF" ? "Actif" : "Retraité" },
+			{ label: "Observation", value: (row) => orDash(row.observationIDP) },
+		]);
+	};
+
 	return (
 		<>
 			<ToastViewport />
@@ -543,6 +561,9 @@ export default function BeneficiairePage() {
 				description="Consultez et mettez à jour les informations des bénéficiaires rattachés aux agents."
 				actions={
 					<>
+						<button className="btn-secondary" onClick={exportBeneficiaries} disabled={sortedRows.length === 0}>
+							<Download size={16} /> Exporter Excel
+						</button>
 						<button className="btn-secondary" onClick={() => void refresh()}>
 							<RefreshCw size={16} /> Actualiser
 						</button>
@@ -719,8 +740,8 @@ export default function BeneficiairePage() {
 					<LoadingBlock
 						label={
 							progress
-								? `Chargement des bénéficiaires… ${progress.loaded}/${progress.total} agent(s)`
-								: "Chargement des bénéficiaires…"
+								? `Récupération des bénéficiaires : ${progress.loaded}/${progress.total} agent(s) traité(s)…`
+								: "Préparation de la récupération des bénéficiaires…"
 						}
 					/>
 				)}

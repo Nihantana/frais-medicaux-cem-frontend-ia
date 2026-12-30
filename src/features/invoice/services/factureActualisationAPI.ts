@@ -12,7 +12,7 @@ export async function suivreFacturesActualisees(
 	onError: (error: Error) => void,
 	onConnectionChange: (connected: boolean) => void,
 ): Promise<() => void> {
-	const socket = io(`${API_BASE_URL.replace(/\/+$/, "")}/factures`, {
+	const socket = io(new URL("/factures", API_BASE_URL).toString(), {
 		auth: (callback) => {
 			callback({ token: getAccessToken() ?? "" });
 		},
