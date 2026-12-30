@@ -1,6 +1,6 @@
 import { io } from "socket.io-client";
 import { API_BASE_URL } from "../../../services/api";
-import { getKeycloakAccessToken } from "../../auth/services/keycloak";
+import { getAccessToken } from "../../auth/services/session";
 
 export type FactureActualisee = {
 	factureId: number;
@@ -14,16 +14,7 @@ export async function suivreFacturesActualisees(
 ): Promise<() => void> {
 	const socket = io(`${API_BASE_URL.replace(/\/+$/, "")}/factures`, {
 		auth: (callback) => {
-			void getKeycloakAccessToken()
-				.then((token) => callback({ token }))
-				.catch((cause: unknown) => {
-					onError(
-						cause instanceof Error
-							? cause
-							: new Error("Le jeton de connexion est indisponible."),
-					);
-					callback({ token: "" });
-				});
+			callback({ token: getAccessToken() ?? "" });
 		},
 		transports: ["websocket"],
 	});

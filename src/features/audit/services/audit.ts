@@ -1,4 +1,4 @@
-import { getKeycloakAccessToken } from "../../auth/services/keycloak";
+import { getAccessToken } from "../../auth/services/session";
 import { API_BASE_URL, apiService } from "../../../services/api";
 
 export type AuditResult = "SUCCES" | "ECHEC" | "EN_COURS";
@@ -74,7 +74,8 @@ export async function streamAuditActions(
   onAction: (action: AuditAction) => void,
   onConnected: () => Promise<void> | void,
 ): Promise<void> {
-  const token = await getKeycloakAccessToken();
+  const token = getAccessToken();
+  if (!token) throw new Error("Session non authentifiée.");
   const response = await fetch(
     `${API_BASE_URL.replace(/\/+$/, "")}/audit/actions/stream`,
     {
@@ -133,7 +134,8 @@ export function listAuditActions(
 export async function exportAuditActionsCsv(
   filters: AuditActionFilters,
 ): Promise<void> {
-  const token = await getKeycloakAccessToken();
+  const token = getAccessToken();
+  if (!token) throw new Error("Session non authentifiée.");
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
     if (value) params.set(key, value);

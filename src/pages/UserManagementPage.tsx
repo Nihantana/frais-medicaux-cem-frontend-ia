@@ -1,4 +1,4 @@
-import { Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { Modal } from "../components/ui/Modal";
@@ -23,6 +23,7 @@ import { errorMessage } from "../utils/errors";
 const emptyForm = {
   nom: "",
   email: "",
+  motDePasse: "",
   roles: ["ASSISTANT"] as UserRole[],
 };
 
@@ -40,6 +41,7 @@ export default function UserManagementPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showInitialPassword, setShowInitialPassword] = useState(false);
 
   async function loadUsers(): Promise<void> {
     setLoading(true);
@@ -117,6 +119,7 @@ export default function UserManagementPage() {
     setForm({
       nom: user.nom,
       email: user.email ?? "",
+      motDePasse: "",
       roles: user.roles,
     });
     setEditing(user);
@@ -388,7 +391,7 @@ export default function UserManagementPage() {
         title={
           editing === null ? "Créer un utilisateur" : "Modifier l'utilisateur"
         }
-        description="L'email doit correspondre a l'utilisateur Keycloak."
+        description={editing === null ? "Un mot de passe initial sera demandé à la première connexion." : "Modifiez les informations de l'utilisateur."}
         onClose={() => {
           setCreating(false);
           setEditing(null);
@@ -404,13 +407,16 @@ export default function UserManagementPage() {
             placeholder="Ex: Jean Dupont"
           />
           <TextField
-            label="Email Keycloak"
+            label="Email"
             type="email"
             value={form.email}
             onChange={(value) => setForm({ ...form, email: value })}
             required
             placeholder="Ex: jean.dupont@cem.mg"
           />
+          {editing === null && (
+            <label className="block text-sm font-semibold text-slate-700">Mot de passe initial<span className="relative mt-2 block"><input required minLength={8} type={showInitialPassword ? "text" : "password"} value={form.motDePasse} onChange={(event) => setForm({ ...form, motDePasse: event.target.value })} placeholder="Au moins 8 caractères" className="field pr-12" /><button type="button" aria-label={showInitialPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"} onClick={() => setShowInitialPassword((visible) => !visible)} className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-slate-400 hover:text-red-600">{showInitialPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></span></label>
+          )}
           <label className="block text-sm font-semibold text-slate-700">
             Roles
             <div className="mt-2 grid grid-cols-2 gap-2">

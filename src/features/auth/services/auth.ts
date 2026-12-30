@@ -1,6 +1,19 @@
 import { api, apiService, imageFormData } from "../../../services/api";
 import type { User } from "../../../types/auth";
 
+export type LoginResponse = { accessToken: string; user: User };
+
+export async function login(email: string, password: string): Promise<LoginResponse> {
+  return apiService.post<LoginResponse>("/auth/login", { email, password });
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await apiService.patch<void>("/auth/me/password", {
+    motDePasseActuel: currentPassword,
+    nouveauMotDePasse: newPassword,
+  });
+}
+
 export async function fetchMe(): Promise<User> {
   return apiService.get<User>("/auth/me");
 }

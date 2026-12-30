@@ -7,6 +7,7 @@ export interface ManagedUser {
   nom: string;
   email: string | null;
   roles: UserRole[];
+  mustChangePassword: boolean;
 }
 
 export interface EffectivePermission {
@@ -37,6 +38,7 @@ export function createUser(input: {
   nom: string;
   email: string;
   roles: UserRole[];
+  motDePasse: string;
 }): Promise<UserResponse> {
   return apiService.post<UserResponse>("/utilisateurs", input);
 }

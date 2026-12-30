@@ -35,7 +35,7 @@ export function TextField({
 }: BaseProps & {
 	value: string;
 	onChange: (value: string) => void;
-	type?: "text" | "date" | "number" | "email" | "tel";
+	type?: "text" | "date" | "number" | "email" | "tel" | "password";
 	placeholder?: string;
 	min?: string;
 	maxLength?: number;

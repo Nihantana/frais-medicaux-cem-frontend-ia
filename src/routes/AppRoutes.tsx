@@ -22,6 +22,7 @@ import AuditSessionsPage from "../pages/AuditSessionsPage";
 import PaiePage from "../pages/PaiePage";
 import DashboardPage from "../pages/DashboardPage";
 import StatisticsPage from "../pages/StatisticsPage";
+import PecStatisticsPage from "../pages/PecStatisticsPage";
 import ConsommationsPage from "../pages/ConsommationsPage";
 import ProviderImportPage from "../pages/ProviderImportPage";
 import { ROUTES } from "../constants/routes";
@@ -40,6 +41,7 @@ const accessibleRoutes = [
   ["/suivi-consommations", "t6.read"],
   ["/paie", "payroll.read"],
   ["/statistiques", "reporting.read"],
+  ["/statistiques/prises-en-charge", "attestations.reporting"],
   ["/assistant", "assistant.use"],
   ["/actes-prestations", "reference-data.read"],
   ["/referentiels", "reference-data.read"],
@@ -218,6 +220,7 @@ export default function AppRoutes() {
       />
       <Route path={ROUTES.paie} element={<RequirePermission permission="payroll.read"><AppShell><PaiePage /></AppShell></RequirePermission>} />
       <Route path={ROUTES.statistics} element={<RequirePermission permission="reporting.read"><AppShell><StatisticsPage /></AppShell></RequirePermission>} />
+      <Route path={ROUTES.pecStatistics} element={<RequirePermission permission="attestations.reporting"><AppShell><PecStatisticsPage /></AppShell></RequirePermission>} />
       <Route path={ROUTES.assistant} element={<RequirePermission permission="assistant.use"><AppShell><AssistantGlobalPage /></AppShell></RequirePermission>} />
       <Route
         path={ROUTES.T5X}

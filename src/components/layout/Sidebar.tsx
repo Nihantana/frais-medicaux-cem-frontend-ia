@@ -55,6 +55,7 @@ const nav: NavEntry[] = [
   { to: "/pec", label: "Prises en charge", icon: ShieldCheck, permission: "attestations.read" },
   { to: "/factures", label: "Factures", icon: Receipt, permission: "invoices.read" },
   { to: "/statistiques", label: "Statistiques", icon: ChartNoAxesCombined, permission: "reporting.read" },
+  { to: "/statistiques/prises-en-charge", label: "Statistiques PEC", icon: ChartNoAxesCombined, permission: "attestations.reporting" },
   { to: "/assistant", label: "Assistant global", icon: Sparkles, permission: "assistant.use" },
   { to: "/factures/t6", label: "Détail des frais médicaux", icon: ClipboardPlus, permission: "t6.read" },
   { to: "/suivi-consommations", label: "Suivi des consommations", icon: ClipboardList, permission: "t6.read" },

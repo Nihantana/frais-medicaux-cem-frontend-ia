@@ -558,7 +558,7 @@ export default function AgentPage() {
 						<input
 							className="field"
 							value={searchDraft}
-							placeholder="Rechercher un agent par nom et/ou prénom…"
+							placeholder="Rechercher par nom, prénom ou matricule…"
 							onChange={(event) => setSearchDraft(event.target.value)}
 						/>
 					</div>

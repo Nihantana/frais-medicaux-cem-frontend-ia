@@ -12,6 +12,8 @@ export interface AuthContextValue {
   setTheme: (theme: "light" | "dark") => void;
   refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextValue | undefined>(
